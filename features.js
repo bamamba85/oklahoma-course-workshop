@@ -25,7 +25,7 @@ function okwFeatures(D){
  const F=mine.f=mine.f||[];
  map.createPane('feat').style.zIndex=380;
  const lay=L.layerGroup().addTo(map);
- let mode=null,pts=[],sel=-1,dsel=-1,joining=false,skipClick=false,nudge=null,ghostDraw=null;
+ let mode=null,pts=[],sel=-1,dsel=-1,joining=false,skipClick=false,nudge=null,ghostDraw=null,chg=null;
  // stacking order, bottom to top (owner, Nov 24 2026): buildings, creeks/water, rough, range, fairway, paths, tees, bunkers, greens
  const RANK={power:9,building:0,clubhouse:0,creek:1,water:1,rough:2,driving_range:3,fairway:4,path:5,cartpath:5,tee:6,bunker:7,green:8};
  // Alt+click picks the shape underneath (owner, Nov 25 2026: Oak Tree East has grass islands inside a bunker that the
@@ -155,7 +155,7 @@ function okwFeatures(D){
   if(sel>=0){const f=F[sel];st.textContent=`${K[f.k].t} selected${f.o?' (from OpenStreetMap)':''}. `+(joining?`Now click the ${K[f.k].t.toLowerCase()} to join onto this one. Esc or click the map to stop.`:extending()?'End picked: click the map to carry the line on from here. Esc or click the red dot to stop; Delete removes it.':dsel>=0?'Dot picked: press Delete to remove it, drag it'+(K[f.k].line?', or Split here to cut the line in two there.':'.'):K[f.k].line?`Drag inside it to move it whole (arrow keys nudge 0.25 m, Shift 1 m). Drag its dots to adjust, click an END dot to carry the line on, click a dot then Delete to remove it or Split here to cut the line there (click the line to add a dot). ${f.g.length} dots.`:`Drag inside it to move it whole (arrow keys nudge 0.25 m, Shift 1 m). Drag its dots to adjust, click its edge to add a dot, click a dot then Delete (or right-click it) to remove it. ${f.g.length} dots.`);return}
   st.textContent=F.length?`Shapes drawn: ${count()}. Pick a shape type to draw another, or click a shape to edit it.`:'Pick a shape type (Green, Fairway ...) and click points around it on the photo.'}
  // the type being drawn, or the selected shape's type, is highlighted (owner, Nov 24 2026)
- function buttons(){const on=mode||(sel>=0?F[sel]?.k:null);row.querySelectorAll('.fk').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==on));
+ function buttons(){if(typeof disarm=='function')disarm();const on=mode||(sel>=0?F[sel]?.k:null);row.querySelectorAll('.fk').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==on));
   $b('fdone').hidden=!mode;$b('fdel').hidden=mode||sel<0;$b('ffew').hidden=mode||sel<0;$b('fsm').hidden=mode||sel<0||sharp(F[sel]?.k);
   const ln=!mode&&sel>=0&&!!K[F[sel]?.k]?.line;$b('fjoin').hidden=!ln;$b('fjall').hidden=!ln;$b('fsplit').hidden=!ln||dsel<=0||dsel>=F[sel].g.length-1;
   $b('fjoin').setAttribute('aria-pressed',joining);
@@ -246,11 +246,24 @@ function okwFeatures(D){
  function finish(){const v=K[mode];if(pts.length<(v.line?2:3)){st.textContent=v.line?'A path needs at least 2 points.':'A shape needs at least 3 points.';return}
   snap();F.push({k:mode,g:pts.slice(),s:3});save();const k=mode;mode=null;pts=[];sel=-1;render();st.textContent=`${K[k].t} added. `+st.textContent}
  // with a shape selected, another type of the same sort (line <-> line, area <-> area) changes it (owner, Nov 24 2026:
- // walking path -> cart path); otherwise the button starts drawing a new shape of that type
+ // walking path -> cart path); otherwise the button starts drawing a new shape of that type.
+ // Double-check (owner, Nov 28 2026: a green still selected after moving away kept turning into a bunker): the first
+ // click only asks ("Click again to change Green to Bunker", ~4 s); the second click on the same button changes it.
+ // A selected shape that's mostly off the screen is let go and the button starts a new shape, no question.
+ const fkHtml=new Map([...row.querySelectorAll('.fk')].map(b=>[b,b.innerHTML]));
+ function disarm(){if(!chg)return;clearTimeout(chg.t);const b=chg.b;chg=null;b.innerHTML=fkHtml.get(b);b.style.background=b.style.color='';}
+ function inView(f){const v=map.getBounds(),b=L.latLngBounds(f.g),s=Math.max(b.getSouth(),v.getSouth()),n=Math.min(b.getNorth(),v.getNorth()),
+  w=Math.max(b.getWest(),v.getWest()),e=Math.min(b.getEast(),v.getEast());if(n<=s||e<=w)return 0;
+  const a=(b.getNorth()-b.getSouth())*(b.getEast()-b.getWest());return a>0?(n-s)*(e-w)/a:1}
  row.querySelectorAll('.fk').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
-  if(!mode&&sel>=0&&F[sel].k!=k&&!!K[F[sel].k].line==!!K[k].line&&k!='power'&&F[sel].k!='power'){const f=F[sel],was=K[f.k].t;snap();f.k=k;delete f.t;f.ed=1;dsel=-1;save();render();
+  if(!mode&&sel>=0&&F[sel].k!=k&&!!K[F[sel].k].line==!!K[k].line&&k!='power'&&F[sel].k!='power'){const f=F[sel],was=K[f.k].t;
+   if(inView(f)<0.5){disarm();sel=-1;dsel=-1;start(k);st.textContent=`The selected ${was.toLowerCase()} is off the screen, so it was let go: drawing a new ${K[k].t.toLowerCase()}. `+st.textContent;return}
+   if(!chg||chg.k!=k||chg.i!=sel){disarm();chg={k,i:sel,b,t:setTimeout(disarm,4000)};
+    b.innerHTML=`Click again to change ${was} to ${K[k].t}`;b.style.background='#FFD84A';b.style.color='#1d2b22';
+    st.textContent=`${was} is selected. Click ${K[k].t} again to change it to ${K[k].t}, or click the map (or Esc) first to draw a new ${K[k].t.toLowerCase()}.`;return}
+   disarm();snap();f.k=k;delete f.t;f.ed=1;dsel=-1;save();render();
    st.textContent=`Changed ${was} to ${K[k].t}. Undo changes it back.`;return}
-  start(k)});
+  disarm();start(k)});
  $b('fdone').onclick=()=>finish();
  let armed=0;const del=()=>{if(sel<0)return;if(!armed){armed=setTimeout(()=>{armed=0;$b('fdel').textContent='Delete shape'},4000);$b('fdel').textContent='Click again to delete';return}
   clearTimeout(armed);armed=0;$b('fdel').textContent='Delete shape';snap();F.splice(sel,1);sel=-1;save();render()};
