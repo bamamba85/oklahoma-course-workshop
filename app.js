@@ -252,6 +252,17 @@ let pm;async function pinmap(p){if(pm){pm.invalidateSize();return}
 // The bullet is a small golf tee (owner), split down the middle for two colours. Both tee tables list the forward tees
 // first, longest last, like the 2K25 scorecard (owner); the data keeps longest first (draw.js reads tee 0 as the longest).
 let TGID=0;
+// Tees, ratings and slopes: one row per tee like the printable scorecard (owner, Nov 29 2026), men's and women's
+// rating/slope side by side; women's par shown only where it differs. Shortest tee first.
+function teeTable(list){
+ const G=[];
+ for(const t of [...list].sort((a,b)=>(a.yardage??1e9)-(b.yardage??1e9))){
+  const w=/^f/i.test(t.gender||'')?'w':'m',k=`${String(t.tee_name??'').toLowerCase()}|${t.yardage??''}`;
+  let g=G.find(x=>x.k===k&&!x[w]);if(!g){g={k,t};G.push(g)}g[w]=t}
+ const hasM=G.some(g=>g.m),hasW=G.some(g=>g.w),mh=G.some(g=>g.m&&/^m/i.test(g.m.gender||''))||hasW?'Men':'Rating / slope';
+ const rs=(t,p)=>t?`${t.course_rating??''}${t.slope!=null?` / ${t.slope}`:''}${t.par!=null&&p!=null&&t.par!==p?`<br><small>par ${t.par}</small>`:''}`:'—';
+ return `<table><thead><tr><th>Tee</th><th>Par</th><th>Yards</th>${hasM?`<th>${mh}</th>`:''}${hasW?'<th>Women</th>':''}</tr></thead><tbody>${G.map(g=>{
+  const p=(g.m||g.w).par;return `<tr><td>${tlab(g.t.tc,g.t.tee_name)}</td><td>${p??''}</td><td>${fmt(g.t.yardage)}</td>${hasM?`<td>${rs(g.m)}</td>`:''}${hasW?`<td>${rs(g.w,p)}</td>`:''}</tr>`}).join('')}</tbody></table>`}
 const TCOL={black:'#1b1b1b',blue:'#1f5fbf',white:'#ffffff',red:'#d42a20',gold:'#e0a91f',yellow:'#f2d33a',green:'#2f8a3c',silver:'#b8bec4',maroon:'#7a1f2b',orange:'#ef7d1a',gray:'#8a8f94',copper:'#b8733a',bronze:'#9c6b30',purple:'#6d3fa0',cream:'#f3edcf'};
 function tlab(cs,name){cs=(cs||[]).filter(x=>TCOL[x]);name=String(name??'');if(!cs.length)return esc(name);const w=cs.join('/'),said=cs.every(x=>new RegExp(`\\b${x}\\b`,'i').test(name)),t=said?name:`${name} (${w})`;
  const g=`tg${++TGID}`,a=TCOL[cs[0]],b=TCOL[cs[1]||cs[0]];
@@ -508,7 +519,7 @@ async function kit(){
  <section class="sec"><h2>Scorecard</h2>${c.sc&&!window.OKW_PREVIEW?(()=>{const im=`<img src="img/scorecards/${c.s}.jpg" width="1600" height="800" loading="lazy" alt="Printable scorecard for ${esc(c.n)}">`;
   // PC: the card across the page, opening the PDF; phones: just the picture (owner, Nov 17 2026)
   return PC?`<figure class="scimg"><a href="files/scorecards/${c.s}.pdf" target="_blank" rel="noopener">${im}</a><figcaption>Printable scorecard, 11 by 5.5 inches. Click the card to open it, or ${sclink(c,'','download the PDF')}.</figcaption></figure>`:`<figure class="scimg">${im}</figure>`})():''}${scorecard(c)}
- ${c.teelist.length?`<details open><summary>Tees, ratings and slopes</summary><div class="sw"><table><thead><tr><th>Tee</th><th>Gender</th><th>Par</th><th>Yards</th><th>Rating</th><th>Slope</th></tr></thead><tbody>${[...c.teelist].sort((a,b)=>(a.yardage??1e9)-(b.yardage??1e9)).map(t=>`<tr><td>${tlab(t.tc,t.tee_name)}</td><td>${esc(t.gender)}</td><td>${t.par??''}</td><td>${fmt(t.yardage)}</td><td>${t.course_rating??''}</td><td>${t.slope??''}</td></tr>`).join('')}</tbody></table></div></details>`:''}</section>
+ ${c.teelist.length?`<details open><summary>Tees, ratings and slopes</summary><div class="sw">${teeTable(c.teelist)}</div></details>`:''}</section>
  <section class="sec two"><div><h2>Course facts</h2><dl class="facts">${facts.map(f=>`<dt>${f[0]}</dt><dd>${esc(f[1])}</dd>`).join('')}${c.nb?`<dt>Nearby (10 mi)</dt><dd class="nb">${c.nb.map(n=>`<a href="course.html?c=${encodeURIComponent(n[0])}">${esc(n[1])}</a> (${n[2]} mi)`).join(', ')}</dd>`:''}</dl></div><div><h2>Reference links</h2><ul class="lk">${links.map(l=>`<li><a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}</a><small>${esc(l[2])}</small></li>`).join('')}</ul></div></section>
  ${c.note&&c.st!='Active'?`<section class="sec"><h2>Data note</h2><p>${esc(c.note)}</p></section>`:''}
  ${c.cnote||c.pnote?`<section class="sec cnotes"><h2>Scorecard notes</h2>${[c.cnote,c.pnote].filter(Boolean).map(t=>`<p>${esc(t)}</p>`).join('')}</section>`:''}`;
