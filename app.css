@@ -96,6 +96,9 @@ input,select,textarea{border:1px solid #93A69B;background:#fff;border-radius:var
 .gp select{width:150px;flex:none;min-height:44px;padding:4px 8px;background:#0B231E;border:1px solid #3F5F56;border-radius:6px;color:#fff;font:700 16px var(--ui);text-align:right}.gp select option{color:#12302A;background:#fff}
 #gk[hidden]{display:none}.gp input::-webkit-inner-spin-button,.gp input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.gp.th input{width:150px}
 .gp :is(input,select):focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+/* Read course question / result row (owner, Dec 2 2026) */
+.grq{margin:-4px 0 12px;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--sand);border-radius:6px;background:var(--panel);font-size:14px;overflow-wrap:anywhere}.grq[hidden]{display:none}
+.grq .grqb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}@media print{.grq{display:none}}
 /* Alignment panel (owner, Dec 1 2026): offset boxes like the others, the check's date and bunkers read-only */
 .gp.al{--ac:#C3A6E8}.gp output{width:150px;flex:none;min-height:44px;display:flex;align-items:center;justify-content:flex-end;padding:4px 10px;border:1px dashed #3F5F56;border-radius:6px;color:#DDE6E1;font:700 17px var(--ui);font-variant-numeric:tabular-nums}
 .gp .alnote{margin:8px 0 4px;font-size:14px;line-height:1.4;color:#DDE6E1}.gp .alnote b{color:#fff}.gp .alnote small{display:block;margin-top:4px;font-size:12px;color:#9FB5AB;overflow-wrap:anywhere}

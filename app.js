@@ -366,7 +366,8 @@ function game(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{},val=k
  <a id="bpa" href="img/builds/${c.s}.jpg" target="_blank" rel="noopener"><img id="bpi" src="img/builds/${c.s}.jpg" width="${bp.w[0]}" height="${bp.w[1]}" alt="Top-down picture of the PGA Tour 2K25 build of ${esc(c.n)}" loading="lazy"></a>
  <figcaption>Built in PGA Tour 2K25 by Bamamba85 · <b>${esc(bp.n)}</b> · ${bpd}. Tap the picture to open it full size.</figcaption></figure>`:'';
  return `<div class="gh"><h2>PGA Tour 2K25</h2><span>${pub}</span></div>${fig}
- <div class="gt"><button type="button" class="btn" id="gdl">Download Game Setting (CSV)</button><button type="button" class="btn" id="grs" hidden>Undo my edits</button><span id="gst" role="status"></span></div>
+ <div class="gt"><button type="button" class="btn" id="gdl">Download Game Setting (CSV)</button>${PC&&!window.OKW_PREVIEW&&'DecompressionStream' in window?`<button type="button" class="btn" id="grc" title="Fill the boxes from this course's 2K25 file (.course)">Read course</button>${canDir?'<button type="button" class="btn" id="gcf"></button>':''}`:''}<button type="button" class="btn" id="grs" hidden>Undo my edits</button><span id="gst" role="status"></span></div>
+ <div class="grq" id="grq" role="status" hidden></div>
  <div class="gc"><div>${col(['th','fw','gr','tm','te'])}</div><div>${col(['ro','bu','al'])}</div></div>
  <p class="gn">${g.from=='tool'?`These are the TGC tool's starting settings, read from your LIDAR Done file${g.file?` (${esc(g.file)})`:''}. Texture 0 means the theme's own texture. Change them as you build, then ask Claude to put your settings in Details 25.`:g.set&&g.set.length?'Settings from the 2K25 course designer. Textures are the slot numbers in each picker.':'No 2K25 settings recorded yet. Type yours in.'} Changes save in this browser only. The CSV row lines up with your Details 25 sheet, so it pastes straight in.</p>`}
 // The printed build sheet's 2K25 block (owner, Nov 8 2026): every game setting as plain text, values as the Game tab
@@ -491,6 +492,50 @@ const alidb=(mode,f)=>new Promise((ok,no)=>{const r=indexedDB.open('okw-files',1
 // every "<course> bunker check.json" in the folder (as alignment.py: not in "_" folders or backups)
 async function alfiles(dir,depth=0,out=[]){for await(const [n,h] of dir.entries()){
   if(h.kind=='file'){if(/ bunker check\.json$/i.test(n))out.push(h)}else if(depth<5&&!n.startsWith('_')&&!/backup/i.test(n))await alfiles(h,depth+1,out)}return out}
+// Open a 2K25 .course file (gzip -> UTF-16 JSON whose binaryData.CourseDescription is base64 gzip) and return the
+// CourseDescription. Used by the Game tab's Read course and the hole editor's Check wires.
+async function courseOpen(file){const gunzip=async buf=>new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+ // UTF-16 with or without a byte-order mark (FF FE: files the game saved have one), else UTF-8
+ const utxt=b=>new TextDecoder(b[1]===0||(b[0]===0xFF&&b[1]===0xFE)?'utf-16le':'utf-8').decode(b);
+ const top=JSON.parse(utxt(await gunzip(await file.arrayBuffer())));
+ if(!top.binaryData?.CourseDescription)throw 'not a 2K25 course file';
+ return JSON.parse(utxt(await gunzip(Uint8Array.from(atob(top.binaryData.CourseDescription),ch=>ch.charCodeAt(0)))))}
+// Read course (owner, Dec 2 2026): a .course file's designer settings as Game tab values. Same conversions as
+// Build Kit/import_game_settings.py from_build(more=True), checked against his 28 builds (193 of 201 matched).
+// Texture slots: the file names the texture ("Fairway19_TPC_Boston"), the picker numbers skip, so only textures seen in
+// his builds + workbook are known (CTEX); an unknown one is left for him to type and named in the box's tooltip.
+// No texture picked = 0 (the theme's own). Theme numbers known so far: 5 Boreal, 7 Countryside, 11 Rustic.
+const CTHEME={5:'Boreal',7:'Countryside',11:'Rustic'},CMOW={Rustic:[19,11],Boreal:[13,6],Countryside:[13,6]},CMASK={'true,false':'Brush Only','false,true':'Spline Only','true,true':'Brush & Spline','false,false':'Off'};
+const CSURF={0:'Bunker Texture',6:'Green Texture',8:'Fairway Texture',9:'Light Rough Texture',10:'Heavy Rough Texture'};
+const CTEX={Sand02:0,Sand03:0,Sand04:3,Sand08:7,Sand49_RoyalPortrushGC:34,Green10:9,Green19_TPC_Boston:19,Green28_TPC_Sawgrass:27,Green31_Copperhead:30,
+ Fairway05:5,Fairway06:0,Fairway10:9,Fairway19_TPC_Boston:19,Fairway28_TPC_Sawgrass:27,Fairway31_Copperhead:30,Fairway32_QuailHollow:31,Fairway35_BayHill:33,Fairway39_TopOfTheRock:37,Fairway47_TPC_ScottsdaleVS:45,
+ LightRough06:0,LightRough12:11,LightRough19_TPC_Boston:19,LightRough28_TPC_Sawgrass:27,LightRough31_Copperhead:30,LightRough35_BayHill:33,LightRough39_TopOfTheRock:37,LightRough43_RenaissanceClub:41,LightRough47_TPC_ScottsdaleVS:45,
+ HeavyRough03:3,HeavyRough06:0,HeavyRough19_TPC_Boston:19,HeavyRough28_TPC_Sawgrass:27,HeavyRough31_Copperhead:30,HeavyRough39_TopOfTheRock:37,HeavyRough41_PebbleBeach:39,HeavyRough43_RenaissanceClub:41,HeavyRough47_TPC_ScottsdaleVS:45};
+function courseSettings(j){const v={},unk={},n=x=>typeof x=='number'?x:null,r1=x=>String(Math.round(x*10)/10);
+ const th=CTHEME[j.theme];if(th)v.Theme=th;else if(j.theme!=null)unk.Theme=`theme number ${j.theme}`;
+ (j.surfaces2||[]).forEach((s,i)=>{const lab=CSURF[i];if(!lab)return;if(!s.name)v[lab]='0';else if(s.name in CTEX)v[lab]=String(CTEX[s.name]);else unk[lab]=s.name});
+ if(n(j.FairwayMowTiling)!=null)v['Fairway Mow Width']=String(Math.round(j.FairwayMowTiling*100));
+ if(n(j.GreenMowTiling)!=null)v['Green Mow Width']=String(Math.round(j.GreenMowTiling/0.0109375));
+ [['Fairway Mow Intensity','FairwayMowIntensity',0],['Green Mow Intensity','GreenMowIntensity',1]].forEach(([lab,k,i])=>{const x=n(j[k]);if(x==null)return;
+  if(x>=0)v[lab]=String(Math.round(x/0.003));else if(CMOW[th])v[lab]=String(CMOW[th][i])});
+ if(j.waterLevel===0)v['Terrain Water']='0';if(!j.hillsHeight)v['Terrain Hills']='0';
+ const t=n(j.treeOptions?.density);if(t!=null)v['Terrain Trees']=String(Math.round(t/200));
+ [['Terrain Plants','plantDensity'],['Terrain Grass','detailDensity'],['Terrain Rocks','rockDensity']].forEach(([lab,k])=>{if(n(j[k])!=null)v[lab]=String(Math.round(j[k]*100))});
+ if(Number.isInteger(j.flagSet)&&j.flagSet>=0&&j.flagSet<15)v['Green Flag']=String(j.flagSet+1);
+ if(Number.isInteger(j.teeType)&&j.teeType>=0&&j.teeType<28)v['Tee Marker']=String(j.teeType+1);
+ if(Number.isInteger(j.backdrop)&&j.backdrop>=0)v.Backdrop=String(j.backdrop+1);
+ const m=CMASK[`${j.bunkerBrushMaskFairwayGreen},${j.bunkerSplineMaskFairwayGreen}`];if(m)v['Bunker Mask']=m;
+ const b=j.bunkerSettings2||{},rb=b.regularBunkerDepressionSettings||{};
+ if(typeof b.highResStamping=='boolean')v['Bunker High-Res Stamping']=b.highResStamping?'On':'Off';
+ if(n(rb.baseDepth)!=null)v['Bunker Base Depth']=r1(rb.baseDepth*39.3700787);if(n(rb.lipDepth)!=null)v['Bunker Lip Depth']=r1(rb.lipDepth*39.3700787);
+ if(n(rb.lipStart)!=null)v['Bunker Lip Start']=String(Math.round(rb.lipStart*100));if(n(rb.lipSteepness)!=null)v['Bunker Lip Steepness']=String(Math.round(rb.lipSteepness*100));
+ return {v,unk}}
+// Is this .course file name this course's? Same names as the bunker check (c.alk), the name before ".course" with any
+// "(...)" or trailing number/REDO dropped.
+function courseMatch(c,fname){const k=c.alk||{n:[alnorm(c.n)]},base=fname.replace(/\.course$/i,''),tail=/(\s+(\d+|redo|-?23))+$/i,plain=base.replace(/^\d+\s+/,'').replace(tail,'').replace(/\s*\([^)]*\)\s*$/,'').replace(tail,'');
+ return [base,plain].some(x=>k.n.includes(alnorm(x)))}
+async function coursefiles(dir,depth=0,out=[]){for await(const [n,h] of dir.entries()){
+  if(h.kind=='file'){if(/\.course$/i.test(n))out.push(h)}else if(depth<3&&!n.startsWith('_')&&!/backup/i.test(n))await coursefiles(h,depth+1,out)}return out}
 function gprint(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{};let ed=false;
  // alignment isn't in his workbook, so a reading from this browser gets no ✱
  const v=k=>{let x=String((k in mine?mine[k]:base[k])??'').trim();if(!x)return '<span class="blank"></span>';if(k=='Align Checked')x=fday(x);const own=k in mine&&!/^Align /.test(k);if(own)ed=true;return esc(x)+(own?'<sup>✱</sup>':'')};
@@ -571,6 +616,39 @@ function gwire(c){alprune(c);const base=gbase(c),box=$('vg');
  // another device's reading arriving through the GitHub sync
  }
  addEventListener('okw-synced',()=>alshow());
+ // Read course (owner, Dec 2 2026): fill the boxes from the course's .course file. With the linked "_00New Converted"
+ // folder (Documents\My Games\PGA TOUR 2K25\Courses\_00New Converted, letter folders A-C ... T-Z; handle 'conv' in
+ // IndexedDB 'okw-files') it finds the newest file named for this course; otherwise a file window. When the boxes
+ // already hold values that differ, he chooses: replace them all, or only fill the empty boxes.
+ const rc=$('grc');if(rc){const q=$('grq'),cf=$('gcf');let cdir=null;
+  const say=(h,html)=>{q.hidden=!h;if(html)q.innerHTML=h;else q.textContent=h||''};
+  const nice=k=>({Theme:'Theme','Terrain Water':'Water level'})[k]||k.replace(/^Terrain /,'');
+  const cur=k=>{const m=gstore.get()[c.s]||{};return String(k in m?m[k]:base[k]??'')};
+  const apply=(v,unk,fname,mode)=>{const all=gstore.get(),m=all[c.s]||{};let filled=0,changed=0;
+   for(const [k,x] of Object.entries(v)){const now=String(k in m?m[k]:base[k]??'');if(now===x||(mode=='fill'&&now!==''))continue;
+    if(x===String(base[k]??''))delete m[k];else m[k]=x;now===''?filled++:changed++}
+   if(Object.keys(m).length)all[c.s]=m;else delete all[c.s];gstore.set(all);
+   box.querySelectorAll('[data-k]').forEach(i=>{const k=i.dataset.k;if(k.startsWith('Align '))return;const x=String(k in m?m[k]:base[k]??'');
+    if(i.tagName=='SELECT'&&x&&![...i.options].some(o=>o.text==x))i.add(new Option(x,x),1);i.value=x;
+    i.title=unk[k]?`In ${fname}: ${unk[k]}. Its picker number isn't known yet, so type it in.`:''});
+   mark();const u=Object.entries(unk);
+   say(`Read ${fname}: `+(filled||changed?`${filled} box${filled==1?'':'es'} filled${changed?`, ${changed} changed`:''}.`:'everything matches what\'s here already.')+(u.length?` Not filled (type these in): ${u.map(([k,x])=>`${nice(k)} = ${x}`).join(', ')}.`:'')+' Undo my edits puts it all back.')};
+  const ask=(v,unk,fname)=>{const diff=Object.entries(v).filter(([k,x])=>cur(k)!==''&&cur(k)!==x);
+   if(!diff.length){apply(v,unk,fname,'all');return}
+   say(`<b>${esc(fname)}</b> differs from what's here in ${diff.length} box${diff.length==1?'':'es'}: ${diff.slice(0,8).map(([k,x])=>`${esc(nice(k))} ${esc(cur(k))} → ${esc(x)}`).join(', ')}${diff.length>8?', …':''}.
+    <span class="grqb"><button type="button" class="btn sm go" id="grqa">Replace all</button><button type="button" class="btn sm" id="grqf">Only fill empty boxes</button><button type="button" class="btn sm" id="grqc">Cancel</button></span>`,true);
+   $('grqa').onclick=()=>apply(v,unk,fname,'all');$('grqf').onclick=()=>apply(v,unk,fname,'fill');$('grqc').onclick=()=>say('')};
+  const pick=async()=>{if(window.showOpenFilePicker){try{const [fh]=await showOpenFilePicker({id:'okw-course-read',types:[{description:'2K25 course',accept:{'application/octet-stream':['.course']}}]});return await fh.getFile()}catch(e){if(e.name=='AbortError')return null}}
+   return new Promise(res=>{const p=document.createElement('input');p.type='file';p.accept='.course';p.onchange=()=>res(p.files[0]||null);p.click()})};
+  const find=async()=>{if(!cdir)return null;let p=await cdir.queryPermission({mode:'read'});if(p=='prompt')p=await cdir.requestPermission({mode:'read'});if(p!='granted')return null;
+   let best=null;for(const h of await coursefiles(cdir)){if(!courseMatch(c,h.name))continue;const f=await h.getFile();if(!best||f.lastModified>best.lastModified)best=f}return best};
+  rc.onclick=async()=>{rc.disabled=true;try{let f=null;if(cdir){say('Looking in _00New Converted for this course…');f=await find().catch(()=>null)}
+    if(!f){say(cdir?'No file named for this course in _00New Converted: pick it.':'');f=await pick();if(!f){say('');return}}
+    say(`Reading ${f.name}… (big files take a few seconds)`);const {v,unk}=courseSettings(await courseOpen(f));ask(v,unk,f.name)}
+   catch(e){say(`Couldn't read that file: ${typeof e=='string'?e:'it may not be a 2K25 course file'}.`)}finally{rc.disabled=false}};
+  if(cf){const lab=()=>{cf.textContent=cdir?'Converted folder ✓':'Link converted folder';cf.title=cdir?'Read course looks in this folder first. Click to pick a different one.':'Pick your _00New Converted folder once; Read course then finds each course\'s file by itself'};lab();
+   cf.onclick=async()=>{try{cdir=await showDirectoryPicker({id:'okw-converted',mode:'read'});await alidb('readwrite',s=>s.put(cdir,'conv'));lab();say(`Linked ${cdir.name}. Read course now looks there first.`)}catch(e){if(e.name!='AbortError')say('Couldn\'t open that folder.')}};
+   alidb('readonly',s=>s.get('conv')).then(h=>{if(h){cdir=h;lab()}}).catch(()=>{})}}
  box.querySelectorAll('.bpsw button').forEach(b=>b.onclick=()=>{box.querySelectorAll('.bpsw button').forEach(x=>{x.classList.toggle('on',x==b);x.setAttribute('aria-pressed',x==b)});$('bpi').src=$('bpa').href=b.dataset.i;
   $('bpi').alt=b.dataset.i.endsWith('-a.jpg')?`USGS aerial photo of ${c.n}, same ground as the build picture`:`Top-down picture of the PGA Tour 2K25 build of ${c.n}`});
  if($('bpa'))$('bpa').onclick=e=>{e.preventDefault();bigpic($('bpi').getAttribute('src'),$('bpi').alt)};

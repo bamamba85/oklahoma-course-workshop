@@ -421,13 +421,9 @@ function okwFeatures(D){
     checkWires(file);return}}
   wpick.value='';wpick.click()};
  wpick.onchange=()=>{if(wpick.files[0])checkWires(wpick.files[0])};
- const gunzip=async buf=>new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
- const utxt=b=>new TextDecoder(b[1]===0?'utf-16le':'utf-8').decode(b);
  async function checkWires(file){const b=$b('fwire');b.disabled=true;st.textContent=`Reading ${file.name}…`;
   try{
-   const top=JSON.parse(utxt(await gunzip(await file.arrayBuffer())));
-   const raw=Uint8Array.from(atob(top.binaryData.CourseDescription),ch=>ch.charCodeAt(0));
-   const j=JSON.parse(utxt(await gunzip(raw)));
+   const j=await courseOpen(file);  // app.js: unzips the .course and its CourseDescription
    // line up: local metres around the course
    const pts=Object.values(D.R).flat();if(!pts.length)throw 'This course has no hole lines here to line the build up with.';
    const lat0=pts.reduce((s,p)=>s+p[0],0)/pts.length,lon0=pts.reduce((s,p)=>s+p[1],0)/pts.length,kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;
