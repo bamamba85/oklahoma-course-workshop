@@ -110,7 +110,7 @@ function okwFeatures(D){
   // sit off their dip in the LIDAR ground. Each gets a dashed ghost outline where it should go, a numbered label and a
   // line from the bunker to it; drag (or arrow-key) the bunker onto its ghost and the ghost goes away (within 0.5 m).
   map.createPane('ghosts').style.zIndex=390;map.getPane('ghosts').style.pointerEvents='none';
-  const gl=L.layerGroup().addTo(map);let ghosts=null,gfile='';
+  const gl=L.layerGroup().addTo(map);let ghosts=null,gfile='',lastCheck=null;
   const cb=document.createElement('button');cb.className='btn';cb.id='dbcheck';cb.type='button';cb.setAttribute('aria-pressed','false');
   cb.title='Show where bunkers should sit to lie in their dips in the LIDAR ground (file made by bunker_check.py)';cb.textContent='Bunker check';pb.after(cb);
   const mid=g=>{const s=g.reduce((a,p)=>[a[0]+p[0],a[1]+p[1]],[0,0]);return [s[0]/g.length,s[1]/g.length]};
@@ -134,9 +134,15 @@ function okwFeatures(D){
    const hit=gs.filter(g=>g.f).length,other=d.osm&&!String(d.osm).toLowerCase().startsWith(slug.toLowerCase()+' ');
    if(gs.length&&(!hit||(other&&hit<gs.length/2))){const who=d.course?`${d.course}`:'another course';
     st.textContent=`Not loaded: ${file.name} is the bunker check for ${who}, not ${c.n}. Click Bunker check and pick ${c.n}'s file.`;return}
+   lastCheck={e:+d.course_shift_e||0,n:+d.course_shift_n||0,osm:d.osm||'',made:d.made||''};
+   // a check made before Line up with LIDAR: its ghosts sit where the shapes were, so move them along too
+   const pre=mine.lined&&d.made&&new Date(d.made.replace(' ','T'))<new Date(mine.lined.at);
+   if(pre){const dla=mine.lined.n/110540,dlo=mine.lined.e/(111320*Math.cos(c.la*Math.PI/180)),mv=q=>[q[0]+dla,q[1]+dlo];
+    for(const g of gs){g.outline=g.outline.map(mv);g.to=mv(g.to);g.center=mv(g.center);
+     let best=null,bd=4;for(const f of bs){const dd=mdist(mid(sm('bunker',f.g)),g.center);if(dd<bd){bd=dd;best=f}}g.f=best}}
    ghosts=gs;
    gfile=file.name;cb.setAttribute('aria-pressed','true');cb.textContent='Bunker check on';render();
-   const miss=ghosts.filter(g=>!g.f).length,sh=(d.course_shift_e||d.course_shift_n)?` Set the whole-course shift in the tool's CFS Alignment Viewer: E/W ${(+d.course_shift_e).toFixed(1)}, N/S ${(+d.course_shift_n).toFixed(1)} (the ghosts allow for it).`:'';
+   const miss=ghosts.filter(g=>!g.f).length,sh=mine.lined?' This course is lined up with the LIDAR here, so leave the CFS Alignment Viewer at 0.':(d.course_shift_e||d.course_shift_n)?` Set the whole-course shift in the tool's CFS Alignment Viewer: E/W ${(+d.course_shift_e).toFixed(1)}, N/S ${(+d.course_shift_n).toFixed(1)} (the ghosts allow for it).`:'';
    st.textContent=`Bunker check: ${gh_left} bunker${gh_left==1?'':'s'} to move onto their dashed outlines (pink). Drag each bunker onto its outline; it disappears when the bunker is on it.`+sh+(miss?` ${miss} couldn't be matched to a bunker here (moved already, or a different file?).`:'');
    const b=L.latLngBounds(ghosts.flatMap(g=>g.outline));if(b.isValid()&&!map.getBounds().intersects(b))map.fitBounds(b,{padding:[40,40]})};
   const cpick=document.createElement('input');cpick.type='file';cpick.accept='.json';cpick.hidden=true;$b('dfeat').append(cpick);
@@ -147,7 +153,28 @@ function okwFeatures(D){
    if(window.showOpenFilePicker&&!plain){let fh;
     try{[fh]=await showOpenFilePicker({id:'okw-tgc-export',types:[{description:'Bunker check',accept:{'application/json':['.json']}}]})}catch(e){if(e.name=='AbortError')return;fh=null}
     if(fh){try{useCheck(await fh.getFile())}catch{plain=true;st.textContent="This browser wouldn't open the file that way. Click Bunker check again and pick it in the ordinary file window."}return}}
-   cpick.value='';cpick.click()}}
+   cpick.value='';cpick.click()}
+  // Line up with LIDAR (owner, Dec 1 2026): move every shape and hole line once by the course's offset (its latest
+  // bunker check: the loaded file, else the guide's saved one, c.al), so photo-traced and OpenStreetMap shapes sit on
+  // the LIDAR ground; then he can trace on the LIDAR views too, and the tool's CFS Alignment Viewer stays at 0.
+  // Two clicks (no pop-ups); done again it moves everything back (mine.lined remembers it, saved with the course).
+  const lb=document.createElement('button');lb.className='btn';lb.id='dlineup';lb.type='button';cb.after(lb);
+  let larm=0;const lname=()=>{lb.textContent=mine.lined?'Lined up with LIDAR ✓':'Line up with LIDAR';lb.setAttribute('aria-pressed',!!mine.lined);
+   lb.title=mine.lined?`Everything was moved ${alt(mine.lined)} onto the LIDAR ground; click twice to move it back`:'Move every shape and hole line by this course\'s bunker-check offset, so they sit on the LIDAR ground'};lname();
+  const shiftAll=(e,n,sign)=>{const dla=sign*n/110540,dlo=sign*e/(111320*Math.cos(c.la*Math.PI/180)),mv=q=>[q[0]+dla,q[1]+dlo,...q.slice(2)];
+   for(const f of F)f.g=f.g.map(mv);for(const k of Object.keys(D.R))D.R[k]=D.R[k].map(mv);
+   if(ghosts)for(const g of ghosts){g.outline=g.outline.map(mv);g.to=mv(g.to);g.center=mv(g.center)}};
+  lb.onclick=()=>{const a=mine.lined||lastCheck||c.al;
+   if(!a){st.textContent='No offset for this course yet: run the bunker check on it (Prep Course for Editor) first, then click Bunker check and pick its file, or rebuild the guide.';return}
+   if(!mine.lined&&!a.e&&!a.n){st.textContent='Already lined up: the bunker check found no shift for this course, so there is nothing to move.';return}
+   if(!larm){larm=setTimeout(()=>{larm=0;lname()},6000);lb.textContent='Click again to confirm';
+    st.textContent=mine.lined?`Click again to move everything back to where it was before you lined it up (${alt({e:-mine.lined.e,n:-mine.lined.n})}).`
+     :`Click again to move all ${F.length} shape${F.length==1?'':'s'} and the hole lines ${alt(a)}, onto the LIDAR ground (offset from the bunker check of ${a.osm||'this course'}).`;return}
+   clearTimeout(larm);larm=0;let msg;
+   if(mine.lined){shiftAll(mine.lined.e,mine.lined.n,-1);delete mine.lined;msg='Moved back to where they were. Set the offset in the CFS Alignment Viewer again when you build.'}
+   else{shiftAll(+a.e,+a.n,1);mine.lined={e:+a.e,n:+a.n,at:new Date().toISOString(),osm:a.osm||''};
+    msg=`Lined up: everything moved ${alt(a)}. Click Save for TGC for the new file and leave the CFS Alignment Viewer at 0. Tracing on LIDAR view / LIDAR picture now matches.`}
+   save();D.redraw();render();lname();st.textContent=msg}}
  // Undo sits in the hole row, after Shapes on, away from Finish shape (owner, Nov 24 2026: clicked it by mistake)
  {const u=document.createElement('button');u.className='btn';u.id='fundo';u.type='button';u.title='Undo the last shape click (Ctrl+Z)';u.textContent='Undo';$b('dlines').after(u)}
  const count=()=>{const n={};F.forEach(f=>n[f.k]=(n[f.k]||0)+1);return Object.entries(n).map(([k,v])=>`${v} ${K[k].t.toLowerCase()}${v>1&&k!='water'?'s':''}`).join(', ')};
