@@ -295,8 +295,8 @@ const GOPT={'Bunker Mask':['Off','Brush Only','Spline Only','Brush & Spline'],'B
 const GLAB={'Bunker Mask':'Mask Fairways & Greens','Bunker High-Res Stamping':'High-Res Stamping','Bunker Base Depth':'Base Depth (in)','Bunker Lip Depth':'Lip Depth (in)','Bunker Lip Start':'Lip Start','Bunker Lip Steepness':'Lip Steepness','Bunker Default Pot':'Default Pot Bunker','Align E/W':'E/W (m)','Align N/S':'N/S (m)'};
 // THEMES: the 2K25 designer's Theme menu, in its order (owner's photo, Nov 2026).
 const GCOL=[2,3,4,6,8,10,11,12,13,14,16,17,18,19,20,21,23,25,26,27,28,29,30,31,32,33,34],THEMES=['Desert','Boreal','Tropical','Countryside','Harvest','Winter','Delta','Rustic','Swiss','Steppe','Autumn','Highlands','Temperate','Fjordlands'];
-// Panels in page order (owner, Nov 30 2026): Theme (with Backdrop), Fairway, Green, Rough, Tee on the left; Bunker,
-// Terrain, Alignment on the right. On a PC the last panel of each column stretches so both columns end level (app.css .gc).
+// Panels in page order (owner, Nov 30 2026; rebalanced Dec 1 2026 after Alignment made the right side long and the Tee
+// box stretched): Theme (with Backdrop), Fairway, Green, Tee, Terrain on the left; Rough, Bunker, Alignment on the right. On a PC the last panel of each column stretches so both columns end level (app.css .gc).
 const GS=[['Theme','th',/^(Theme|Backdrop)$/],['Fairway','fw',/^Fairway /],['Green','gr',/^Green /],['Rough','ro',/ Rough /],['Tee','tm',/^Tee /],['Bunker','bu',/^Bunker /],['Terrain','te',/^Terrain /],['Alignment','al',/^Align [EN]/]];
 const gstore={get(){try{return JSON.parse(localStorage.getItem('okw-game')||'{}')}catch{return {}}},set(v){try{localStorage.setItem('okw-game',JSON.stringify(v))}catch{}}};
 // TGC alignment (owner, Dec 1 2026: "recorded in the page when I run bunker check", no rebuild or publish): the published
@@ -367,7 +367,7 @@ function game(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{},val=k
  <figcaption>Built in PGA Tour 2K25 by Bamamba85 · <b>${esc(bp.n)}</b> · ${bpd}. Tap the picture to open it full size.</figcaption></figure>`:'';
  return `<div class="gh"><h2>PGA Tour 2K25</h2><span>${pub}</span></div>${fig}
  <div class="gt"><button type="button" class="btn" id="gdl">Download Game Setting (CSV)</button><button type="button" class="btn" id="grs" hidden>Undo my edits</button><span id="gst" role="status"></span></div>
- <div class="gc"><div>${col(['th','fw','gr','ro','tm'])}</div><div>${col(['bu','te','al'])}</div></div>
+ <div class="gc"><div>${col(['th','fw','gr','tm','te'])}</div><div>${col(['ro','bu','al'])}</div></div>
  <p class="gn">${g.set&&g.set.length?'Settings from the 2K25 course designer. Textures are the slot numbers in each picker.':'No 2K25 settings recorded yet. Type yours in.'} Changes save in this browser only. The CSV row lines up with your Details 25 sheet, so it pastes straight in.</p>`}
 // The printed build sheet's 2K25 block (owner, Nov 8 2026): every game setting as plain text, values as the Game tab
 // shows them in this browser (✱ = changed here, not yet in the workbook); blank lines to write on when there's none.
