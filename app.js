@@ -368,7 +368,7 @@ function game(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{},val=k
  return `<div class="gh"><h2>PGA Tour 2K25</h2><span>${pub}</span></div>${fig}
  <div class="gt"><button type="button" class="btn" id="gdl">Download Game Setting (CSV)</button><button type="button" class="btn" id="grs" hidden>Undo my edits</button><span id="gst" role="status"></span></div>
  <div class="gc"><div>${col(['th','fw','gr','tm','te'])}</div><div>${col(['ro','bu','al'])}</div></div>
- <p class="gn">${g.set&&g.set.length?'Settings from the 2K25 course designer. Textures are the slot numbers in each picker.':'No 2K25 settings recorded yet. Type yours in.'} Changes save in this browser only. The CSV row lines up with your Details 25 sheet, so it pastes straight in.</p>`}
+ <p class="gn">${g.from=='tool'?`These are the TGC tool's starting settings, read from your LIDAR Done file${g.file?` (${esc(g.file)})`:''}. Texture 0 means the theme's own texture. Change them as you build, then ask Claude to put your settings in Details 25.`:g.set&&g.set.length?'Settings from the 2K25 course designer. Textures are the slot numbers in each picker.':'No 2K25 settings recorded yet. Type yours in.'} Changes save in this browser only. The CSV row lines up with your Details 25 sheet, so it pastes straight in.</p>`}
 // The printed build sheet's 2K25 block (owner, Nov 8 2026): every game setting as plain text, values as the Game tab
 // shows them in this browser (✱ = changed here, not yet in the workbook); blank lines to write on when there's none.
 const GPRINT=[['Theme',[['','Theme'],['Backdrop','Backdrop']]],['Fairway',[['Texture','Fairway Texture'],['Mow width','Fairway Mow Width'],['Mow intensity','Fairway Mow Intensity']]],
