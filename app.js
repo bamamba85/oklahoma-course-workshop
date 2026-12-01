@@ -12,6 +12,10 @@ const SYNC=(()=>{const K={okw:'p','okw-game':'g','okw-trace':'t'},CFG='okw-sync'
  const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch{return d}},wr=(k,v)=>{try{orig.call(localStorage,k,JSON.stringify(v))}catch{}};
  const cfg=()=>{const c=rd(CFG,null);return c&&c.key&&c.repo?c:null};
  let timer=null,busy=false,again=false;
+ // the last-synced copy leaves out the hole editor's tracing (owner, Dec 1 2026: a second full copy of every traced course
+ // filled the browser's storage and the editor's saves failed). Tracing merges by edit time instead (merge(): no base =
+ // the newer edit wins), which is how a change made in both places is settled anyway.
+ const keep=s=>({p:s.p,g:s.g});{const b0=rd(BASE,null);if(b0&&b0.t){delete b0.t;try{orig.call(localStorage,BASE,JSON.stringify(b0))}catch{}}}
  // stamp the edit time of every course entry that changed, then ask for a sync a few seconds later
  Storage.prototype.setItem=function(k,v){if(this===localStorage&&k in K){try{const a=rd(k,{}),b=JSON.parse(v)||{},ts=rd(TS,{}),now=Date.now();let any=false;
    for(const s of new Set([...Object.keys(a),...Object.keys(b)]))if(J(a[s])!==J(b[s])){ts[k+'|'+s]=now;any=true}
@@ -36,10 +40,10 @@ const SYNC=(()=>{const K={okw:'p','okw-game':'g','okw-trace':'t'},CFG='okw-sync'
  async function run(){const c=cfg();if(!c)return;if(busy){again=true;return}busy=true;clearTimeout(timer);
   try{let changed=false,done=false;for(let i=0;i<4&&!done;i++){const {data,sha}=await pull(c);const {out,localChanged}=merge(data);changed=changed||localChanged;
     const same={p:out.p,g:out.g,t:out.t};
-    if(data&&J({p:data.p||{},g:data.g||{},t:data.t||{}})===J(same)){wr(BASE,same);done=true;break}  // GitHub already has it all
+    if(data&&J({p:data.p||{},g:data.g||{},t:data.t||{}})===J(same)){wr(BASE,keep(same));done=true;break}  // GitHub already has it all
     const body={message:'Progress from '+(c.device||'a device')+' '+new Date().toISOString().slice(0,16).replace('T',' '),content:b64e(JSON.stringify({...out,saved:new Date().toISOString(),device:c.device||''},null,1))};if(sha)body.sha=sha;
     const r=await fetch(API+c.repo+'/contents/'+FILE,{method:'PUT',headers:{...hdr(c),'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(r.ok){wr(BASE,same);done=true;break}if(r.status==409||r.status==422)continue;  // another device saved first: pull it and merge again
+    if(r.ok){wr(BASE,keep(same));done=true;break}if(r.status==409||r.status==422)continue;  // another device saved first: pull it and merge again
     throw why(r)}
    if(!done)throw 'Another device kept saving at the same time; will try again.';
    say(true,'');if(changed)dispatchEvent(new CustomEvent('okw-synced'))}

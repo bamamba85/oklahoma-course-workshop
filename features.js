@@ -52,7 +52,7 @@ function okwFeatures(D){
  // Undo (owner, Nov 24 2026): while drawing, the last point; otherwise the last change to a shape (add, move a dot,
  // add/remove a dot, delete), up to 100 steps this visit. Ctrl+Z does the same.
  const hist=[],snap=()=>{hist.push(JSON.stringify(F));if(hist.length>100)hist.shift()};
- function undo(){if(mode){if(pts.length){pts.pop();render()}else cancel();return}
+ function undo(){if(mode){if(pts.length){pts.pop();draft();render()}else cancel();return}
   if(!hist.length){st.textContent='Nothing to undo.';return}
   F.splice(0,F.length,...JSON.parse(hist.pop()));sel=-1;save();render();st.textContent='Undone. '+st.textContent}
  const icon=(cls,sz)=>L.divIcon({className:'',html:`<div class="${cls}" style="width:${sz}px;height:${sz}px"></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
@@ -60,7 +60,7 @@ function okwFeatures(D){
  const row=$b('dfeat');
  // buttons top-of-stack first (owner, Nov 24 2026): Green, Bunker, Tee ... Building
  row.innerHTML='<span class="flab">Shapes:</span>'+Object.entries(K).reverse().map(([k,v])=>`<button class="btn fk" type="button" data-k="${k}"><i style="background:${v.line?sty(k).color:sty(k).fillColor};border-color:${sty(k).color}"></i>${v.t}</button>`).join('')
-  +'<button class="btn" id="fdone" type="button" hidden>Finish shape</button><button class="btn" id="fsm" type="button" hidden title="Even out the dots of the selected shape so bumps flatten; no dots added (Undo puts it back)">Smooth</button><button class="btn" id="ffew" type="button" hidden title="Thin out dots that add little to the selected shape (Undo puts them back)">Fewer dots</button><button class="btn" id="fjoin" type="button" hidden title="Then click another line of the same type: the two become one line, joined at their nearest ends">Join</button><button class="btn" id="fjall" type="button" hidden title="Join every piece of this line type whose end touches the end of another piece (within 3 m)">Join all touching</button><button class="btn" id="fsplit" type="button" hidden title="Cut the line in two at the picked (red) dot">Split here</button><button class="btn" id="fdel" type="button" hidden>Delete shape</button>'
+  +'<button class="btn" id="fdone" type="button" hidden>Finish shape</button><button class="btn" id="fcorner" type="button" hidden aria-pressed="false" title="Make the picked dot a sharp corner (C); press again to round it">Sharp corner</button><button class="btn" id="fsm" type="button" hidden title="Even out the dots of the selected shape so bumps flatten; no dots added (Undo puts it back)">Smooth</button><button class="btn" id="ffew" type="button" hidden title="Thin out dots that add little to the selected shape (Undo puts them back)">Fewer dots</button><button class="btn" id="fjoin" type="button" hidden title="Then click another line of the same type: the two become one line, joined at their nearest ends">Join</button><button class="btn" id="fjall" type="button" hidden title="Join every piece of this line type whose end touches the end of another piece (within 3 m)">Join all touching</button><button class="btn" id="fsplit" type="button" hidden title="Cut the line in two at the picked (red) dot">Split here</button><button class="btn" id="fdel" type="button" hidden>Delete shape</button>'
   +'<span class="fsp"></span><button class="btn" id="fwire" type="button" title="Pick your TGC build (.course): finds overhead wires from the straight rows of LiDAR trees they leave, and adds them here as power lines">Check wires</button><button class="btn" id="fopen" type="button">Open .osm file</button><button class="btn" id="fload" type="button">Load OSM shapes</button><button class="btn go" id="ftgc" type="button">Save for TGC</button>';
  // Shapes on/off: his traced shapes (owner, Nov 24 2026); the guide's background shapes have their own Background button
  {const sb=$b('dshp');sb.hidden=false;sb.title='Your traced shapes';
@@ -156,6 +156,7 @@ function okwFeatures(D){
   st.textContent=F.length?`Shapes drawn: ${count()}. Pick a shape type to draw another, or click a shape to edit it.`:'Pick a shape type (Green, Fairway ...) and click points around it on the photo.'}
  // the type being drawn, or the selected shape's type, is highlighted (owner, Nov 24 2026)
  function buttons(){if(typeof disarm=='function')disarm();const on=mode||(sel>=0?F[sel]?.k:null);row.querySelectorAll('.fk').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==on));
+  const cd=cdot();$b('fcorner').hidden=!cd;$b('fcorner').setAttribute('aria-pressed',!!cd&&cd[2]===1);
   $b('fdone').hidden=!mode;$b('fdel').hidden=mode||sel<0;$b('ffew').hidden=mode||sel<0;$b('fsm').hidden=mode||sel<0||sharp(F[sel]?.k);
   const ln=!mode&&sel>=0&&!!K[F[sel]?.k]?.line;$b('fjoin').hidden=!ln;$b('fjall').hidden=!ln;$b('fsplit').hidden=!ln||dsel<=0||dsel>=F[sel].g.length-1;
   $b('fjoin').setAttribute('aria-pressed',joining);
@@ -175,7 +176,7 @@ function okwFeatures(D){
    g.on('mousedown',e=>{if(mode||joining||extending()||e.originalEvent.button||e.originalEvent.altKey)return;L.DomEvent.stopPropagation(e);map.dragging.disable();
     const p0=map.mouseEventToContainerPoint(e.originalEvent),ll0=e.latlng,orig=f.g.map(q=>q.slice());let moving=false;
     const mv=ev=>{if(!moving&&p0.distanceTo(ev.containerPoint)<4)return;if(!moving){moving=true;snap();lay.eachLayer(l=>{if(l instanceof L.Marker)l.setOpacity(0)})}
-     const dla=ev.latlng.lat-ll0.lat,dlo=ev.latlng.lng-ll0.lng;f.g=orig.map(q=>[q[0]+dla,q[1]+dlo]);g.setLatLngs(sm(f.k,f.g));moved(dla,dlo)};
+     const dla=ev.latlng.lat-ll0.lat,dlo=ev.latlng.lng-ll0.lng;f.g=orig.map(q=>[q[0]+dla,q[1]+dlo,...q.slice(2)]);g.setLatLngs(sm(f.k,f.g));moved(dla,dlo)};
     const up=()=>{map.off('mousemove',mv);document.removeEventListener('mouseup',up);map.dragging.enable();
      if(moving){f.ed=1;skipClick=true;setTimeout(()=>skipClick=false,0);save();const t=st.textContent;render();st.textContent=t}};
     map.on('mousemove',mv);document.addEventListener('mouseup',up)});
@@ -184,8 +185,8 @@ function okwFeatures(D){
     const pt=map.latLngToLayerPoint(e.latlng),n=f.g.length,ring=!v.line;let best=1,bd=1e18;
     for(let j=1;j<=(ring?n:n-1);j++){const a=f.g[j-1],b=f.g[j%n];const d=L.LineUtil.pointToSegmentDistance(pt,map.latLngToLayerPoint(a),map.latLngToLayerPoint(b));if(d<bd){bd=d;best=j}}
     snap();f.g.splice(best,0,[e.latlng.lat,e.latlng.lng]);f.ed=1;dsel=best;save();render()});g.addTo(lay);
-   f.g.forEach((q,j)=>{const m=L.marker(q,{draggable:true,autoPan:true,icon:icon(j==dsel?'fdot on':'fdot',j==dsel?16:12),zIndexOffset:j==dsel?2100:2000}).addTo(lay);
-    m.on('dragstart',()=>{snap();dsel=j});m.on('drag',e=>{const ll=e.target.getLatLng();f.g[j]=[ll.lat,ll.lng];g.setLatLngs(sm(f.k,f.g))});m.on('dragend',()=>{f.ed=1;save();render()});
+   f.g.forEach((q,j)=>{const m=L.marker(q,{draggable:true,autoPan:true,icon:icon((j==dsel?'fdot on':'fdot')+(q[2]===1?' corner':''),j==dsel?16:12),zIndexOffset:j==dsel?2100:2000}).addTo(lay);
+    m.on('dragstart',()=>{snap();dsel=j});m.on('drag',e=>{const ll=e.target.getLatLng();f.g[j]=[ll.lat,ll.lng,...f.g[j].slice(2)];g.setLatLngs(sm(f.k,f.g))});m.on('dragend',()=>{f.ed=1;save();render()});
     // click a dot to pick it (then Delete removes it)
     m.on('click',e=>{L.DomEvent.stopPropagation(e);dsel=dsel==j?-1:j;render()});
     m.on('contextmenu',()=>{dsel=j;delDot()})})}
@@ -194,7 +195,7 @@ function okwFeatures(D){
   if(mode&&pts.length){const s={...sty(mode),pane:'feat'},ln=K[mode].line,ring=!ln&&pts.length>=3;
    L.polyline(ring?[...pts,pts[0]]:pts,{pane:'feat',color:'#fff',weight:1,opacity:.6,dashArray:'3 4',interactive:false}).addTo(lay);
    if(pts.length>=2)(ring?L.polygon(sm(mode,pts),s):L.polyline(sm(mode,pts),s)).addTo(lay);
-   pts.forEach((q,j)=>{const m=L.marker(q,{icon:icon(j==0&&!K[mode].line&&pts.length>=3?'fdot first':'fdot',j==0?16:12),zIndexOffset:2000}).addTo(lay);
+   pts.forEach((q,j)=>{const m=L.marker(q,{icon:icon((j==0&&!K[mode].line&&pts.length>=3?'fdot first':'fdot')+(q[2]===1?' corner':''),j==0?16:12),zIndexOffset:2000}).addTo(lay);
     m.on('click',e=>{L.DomEvent.stopPropagation(e);if(j==0&&!K[mode].line&&pts.length>=3)finish();else if(j==pts.length-1&&K[mode].line&&pts.length>=2)finish()})})}
   ghostDraw?.();buttons();hint()}
  // smooth as he draws and on Finish (owner, Nov 24 2026): a rounded curve that passes through every clicked point
@@ -204,19 +205,32 @@ function okwFeatures(D){
  function smooth(g,ln){const n=g.length;if(n<3)return g.slice();const out=[],P=i=>ln?g[Math.max(0,Math.min(n-1,i))]:g[(i+n)%n];
   const xy=p=>[p[1]*Math.cos(p[0]*Math.PI/180)*111320,p[0]*110540],d=(a,b)=>Math.max(1e-3,Math.sqrt(Math.hypot(xy(a)[0]-xy(b)[0],xy(a)[1]-xy(b)[1])));
   for(let i=0;i<(ln?n-1:n);i++){let p0=P(i-1),p1=P(i),p2=P(i+1),p3=P(i+2);out.push(p1);
-   if(ln&&i==0)p0=[2*p1[0]-p2[0],2*p1[1]-p2[1]];if(ln&&i==n-2)p3=[2*p2[0]-p1[0],2*p2[1]-p1[1]];
+   // a sharp-corner dot ([lat, lng, 1], owner Dec 1 2026) is treated like a line's end: the edge runs straight into it
+   // from both sides, so it keeps a crisp angle (e.g. 90 degrees) while the rest of the shape stays smooth
+   if((ln&&i==0)||p1[2]===1)p0=[2*p1[0]-p2[0],2*p1[1]-p2[1]];if((ln&&i==n-2)||p2[2]===1)p3=[2*p2[0]-p1[0],2*p2[1]-p1[1]];
    const t0=0,t1=d(p0,p1),t2=t1+d(p1,p2),t3=t2+d(p2,p3),seg=d(p1,p2)**2,k=Math.max(1,Math.min(8,Math.round(seg/2)));
    for(let s=1;s<=k;s++){const t=t1+(t2-t1)*s/(k+1),L=(a,b,ta,tb)=>[0,1].map(j=>(tb-t)/(tb-ta)*a[j]+(t-ta)/(tb-ta)*b[j]);
     const A1=L(p0,p1,t0,t1),A2=L(p1,p2,t1,t2),A3=L(p2,p3,t2,t3),B1=L(A1,A2,t0,t2),B2=L(A2,A3,t1,t3);out.push(L(B1,B2,t1,t2))}}
   if(ln)out.push(g[n-1]);return out}
  // buildings and the clubhouse keep straight walls (owner, Nov 24 2026): no smoothing for them
  const sharp=k=>k=='building'||k=='clubhouse'||k=='power',sm=(k,g)=>sharp(k)?g.slice():smooth(g,K[k].line);
+ // Sharp corner (owner, Dec 1 2026: 90-degree turns came out rounded): the picked dot of the selected shape, or the
+ // last dot while drawing, becomes a corner ([lat, lng, 1]; square dot) or goes back to round. Button or C key.
+ function cdot(){if(mode&&pts.length&&!sharp(mode))return pts.at(-1);if(!mode&&sel>=0&&dsel>=0&&!sharp(F[sel]?.k))return F[sel].g[dsel];return null}
+ function corner(){const p=cdot();if(!p)return;const on=p[2]!==1;
+  if(mode){if(on)p[2]=1;else p.length=2;draft();render()}else{snap();const f=F[sel];f.g[dsel]=on?[p[0],p[1],1]:[p[0],p[1]];f.ed=1;save();render()}
+  st.textContent=on?'Sharp corner: the edge now comes straight into this dot from both sides. Press C (or Sharp corner) again to round it.':'Corner rounded again.'}
+ // dots that must stay put when the outline is evened out or thinned: corners (and a line's two ends)
+ const keepAt=(g,ln)=>g.map((p,i)=>p[2]===1||(ln&&(i==0||i==g.length-1))?i:-1).filter(i=>i>=0);
  // extend a line (owner, Nov 24 2026): select a path or creek, click one of its END dots (it turns red), then each map
  // click adds a dot beyond that end; Esc or clicking the red dot again stops
  function extending(){return !mode&&sel>=0&&!!K[F[sel]?.k]?.line&&(dsel==0||dsel==F[sel].g.length-1)}
  function click(ll){const p=[ll.lat,ll.lng];
   if(extending()){const f=F[sel];snap();if(dsel==0&&f.g.length>1){f.g.unshift(p);dsel=0}else{f.g.push(p);dsel=f.g.length-1}f.ed=1;save();render();return}
-  if(!mode)return;pts.push(p);render()}
+  if(!mode)return;pts.push(p);draft();render()}
+ // a shape being drawn is saved after every click (owner, Dec 1 2026), so leaving the page never loses it: it comes
+ // back half-drawn next time (mine.draft = {k: type, g: dots})
+ function draft(){if(mode&&pts.length)mine.draft={k:mode,g:pts.slice()};else delete mine.draft;save()}
  // Join / Split lines (owner, Nov 24 2026: OpenStreetMap cart paths come in cut-up pieces; he keeps his continuous,
  // and splits a line where it crosses a street). A joined line keeps the first line's type and tags; the OpenStreetMap
  // ids of pieces folded into it (m) keep Load OSM shapes from copying them in again.
@@ -241,10 +255,10 @@ function okwFeatures(D){
  function split(){if(sel<0)return;const f=F[sel],j=dsel;if(!K[f.k].line||j<=0||j>=f.g.length-1)return;
   snap();const b={...f,g:f.g.slice(j),m:ids(f)};delete b.o;f.g=f.g.slice(0,j+1);f.ed=1;b.ed=1;F.splice(sel+1,0,b);dsel=-1;save();render();
   st.textContent=`Split in two at that dot. Click either piece to edit it, change its type or delete it (e.g. the bit across a street). Undo puts it back.`}
- function start(k){if(D.placing())D.stopPlacing();joining=false;if(mode==k){cancel();return}showShapes();pts=[];sel=-1;mode=k;render()}
- function cancel(){mode=null;pts=[];render()}
+ function start(k){if(D.placing())D.stopPlacing();joining=false;if(mode==k){cancel();return}showShapes();pts=[];if(mine.draft){delete mine.draft;save()}sel=-1;mode=k;render()}
+ function cancel(){mode=null;pts=[];if(mine.draft)draft();render()}
  function finish(){const v=K[mode];if(pts.length<(v.line?2:3)){st.textContent=v.line?'A path needs at least 2 points.':'A shape needs at least 3 points.';return}
-  snap();F.push({k:mode,g:pts.slice(),s:3});save();const k=mode;mode=null;pts=[];sel=-1;render();st.textContent=`${K[k].t} added. `+st.textContent}
+  snap();F.push({k:mode,g:pts.slice(),s:3});delete mine.draft;save();const k=mode;mode=null;pts=[];sel=-1;render();st.textContent=`${K[k].t} added. `+st.textContent}
  // with a shape selected, another type of the same sort (line <-> line, area <-> area) changes it (owner, Nov 24 2026:
  // walking path -> cart path); otherwise the button starts drawing a new shape of that type.
  // Double-check (owner, Nov 28 2026: a green still selected after moving away kept turning into a bunker): the first
@@ -272,8 +286,9 @@ function okwFeatures(D){
  // Smooth (owner, Nov 24 2026: Fewer dots left it bumpy): Taubin smoothing of the dots themselves, each dot pulled
  // toward its neighbours' midpoint then pushed back slightly, two rounds per press, so bumps flatten without the
  // shape shrinking; same number of dots; a path's two ends stay put. Undo puts it back.
+ $b('fcorner').onclick=corner;
  $b('fsm').onclick=()=>{if(sel<0)return;const f=F[sel],ln=K[f.k].line,n=f.g.length;if(n<4)return;
-  const step=(g,lam)=>g.map((p,i)=>{if(ln&&(i==0||i==n-1))return p;const a=g[(i-1+n)%n],b=g[(i+1)%n];return [0,1].map(k=>p[k]+lam*((a[k]+b[k])/2-p[k]))});
+  const step=(g,lam)=>g.map((p,i)=>{if((ln&&(i==0||i==n-1))||p[2]===1)return p;const a=g[(i-1+n)%n],b=g[(i+1)%n];return [0,1].map(k=>p[k]+lam*((a[k]+b[k])/2-p[k]))});  // corners stay put
   let g=f.g;for(let r=0;r<2;r++)g=step(step(g,.5),-.53);
   snap();f.g=g;f.ed=1;save();render();st.textContent='Smoothed. Press again for smoother, or Undo.'};
  // Fewer dots (owner, Nov 24 2026): drop dots the outline barely bends at (within 0.4 m, then 0.8 m on a second
@@ -285,20 +300,25 @@ function okwFeatures(D){
    for(let i=1;i<g.length-1;i++){const P=xy(g[i]),dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy;let t=L2?((P[0]-A[0])*dx+(P[1]-A[1])*dy)/L2:0;t=Math.max(0,Math.min(1,t));
     const d=Math.hypot(P[0]-A[0]-t*dx,P[1]-A[1]-t*dy);if(d>bd){bd=d;bi=i}}
    return bd>tol?[...dp(g.slice(0,bi+1),tol).slice(0,-1),...dp(g.slice(bi),tol)]:[g[0],g.at(-1)]};
-  const n=f.g.length;let g;
-  if(ln)g=dp(f.g,fewTol);else{const far=f.g.reduce((b,p,i)=>{const d=Math.hypot(xy(p)[0]-xy(f.g[0])[0],xy(p)[1]-xy(f.g[0])[1]);return d>b[0]?[d,i]:b},[0,0])[1];
+  const n=f.g.length;let g;const kc=keepAt(f.g,ln);
+  // corners are never dropped: thin each stretch between them on its own (owner, Dec 1 2026)
+  if(kc.length>=(ln?3:1)){const seg=[];for(let q=0;q<(ln?kc.length-1:kc.length);q++){const a=kc[q],b=ln?kc[q+1]:kc[(q+1)%kc.length];
+    const part=b>a?f.g.slice(a,b+1):[...f.g.slice(a),...f.g.slice(0,b+1)];seg.push(...dp(part,fewTol).slice(0,-1))}
+   g=ln?[...seg,f.g.at(-1)]:seg}
+  else if(ln)g=dp(f.g,fewTol);else{const far=f.g.reduce((b,p,i)=>{const d=Math.hypot(xy(p)[0]-xy(f.g[0])[0],xy(p)[1]-xy(f.g[0])[1]);return d>b[0]?[d,i]:b},[0,0])[1];
    g=[...dp(f.g.slice(0,far+1),fewTol).slice(0,-1),...dp([...f.g.slice(far),f.g[0]],fewTol).slice(0,-1)]}
   if(g.length<min||g.length==n){st.textContent=g.length==n?`No dots to spare at ${fewTol} m; press again to allow more.`:'Too few dots would be left.';fewTol*=2;return}
   snap();f.g=g;f.ed=1;dsel=-1;save();render();st.textContent=`Fewer dots: ${n} → ${g.length} (within ${fewTol} m). Press again for fewer, or Undo.`;fewTol*=2};
  map.on('click',e=>{if(skipClick)return;if(joining){joining=false;render();return}if(mode||extending()){click(e.latlng);return}if(sel>=0){sel=-1;dsel=-1;render()}});
  addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='z'){undo();e.preventDefault();e.stopImmediatePropagation();return}
-  if(mode){if(e.key=='Escape'){cancel();e.stopImmediatePropagation()}else if(e.key=='Enter'){finish();e.preventDefault()}else if(e.key=='Backspace'){pts.pop();render();e.preventDefault()}return}
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.toLowerCase()=='c'&&cdot()){corner();e.preventDefault();return}
+  if(mode){if(e.key=='Escape'){cancel();e.stopImmediatePropagation()}else if(e.key=='Enter'){finish();e.preventDefault()}else if(e.key=='Backspace'){pts.pop();draft();render();e.preventDefault()}return}
   // arrow keys nudge the selected shape (owner, Nov 25 2026): 0.25 m a press, Shift 1 m; a burst of presses is one Undo
   if(sel>=0&&/^Arrow(Up|Down|Left|Right)$/.test(e.key)){e.preventDefault();e.stopImmediatePropagation();const f=F[sel],m=e.shiftKey?1:.25;
    const dla=(e.key=='ArrowUp'?m:e.key=='ArrowDown'?-m:0)/110540,dlo=(e.key=='ArrowRight'?m:e.key=='ArrowLeft'?-m:0)/(111320*Math.cos(f.g[0][0]*Math.PI/180));
    const now=Date.now();if(!nudge||nudge.sel!=sel||now-nudge.t>1500){snap();nudge={sel,la:0,lo:0}}nudge.t=now;nudge.la+=dla;nudge.lo+=dlo;
-   f.g=f.g.map(q=>[q[0]+dla,q[1]+dlo]);f.ed=1;save();render();moved(nudge.la,nudge.lo);return}
+   f.g=f.g.map(q=>[q[0]+dla,q[1]+dlo,...q.slice(2)]);f.ed=1;save();render();moved(nudge.la,nudge.lo);return}
   if(sel>=0){if(e.key=='Escape'){if(joining)joining=false;else if(dsel>=0)dsel=-1;else sel=-1;render()}
    else if(e.key=='Delete'||e.key=='Backspace'){e.preventDefault();if(dsel>=0)delDot();else if(e.key=='Delete'){del();if(armed)del()}}}},true);
  // which shape type an OpenStreetMap feature is (null = not one we draw)
@@ -312,7 +332,7 @@ function okwFeatures(D){
   if(/^(footway|path|track|pedestrian|cycleway|bridleway|steps)$/.test(h))return cart?'cartpath':tg.foot=='no'?null:'path';
   if(h=='service'&&cart)return 'cartpath';return null};
  // a copied feature keeps its own OpenStreetMap tags for Save for TGC (t), minus a relation's type
- const own=tg=>{const t={...tg};delete t.type;delete t['okw:dots'];return t};
+ const own=tg=>{const t={...tg};delete t.type;delete t['okw:dots'];delete t['okw:corners'];return t};
  // Open .osm file (owner, Nov 24 2026): load a saved file's holes and shapes, e.g. his own hole export in
  // HD Courses\...\00Partial\<course>\, or a downloaded OpenStreetMap file. Holes replace drawn lines for the same
  // numbers; shapes are added (ones with a real OpenStreetMap id only once, so Load OSM shapes won't double them).
@@ -337,6 +357,7 @@ function okwFeatures(D){
   const addShape=(k,g,id,tg)=>{
    // a file saved by Save for TGC lists which points were his clicked dots (okw:dots); bring back just those
    if(tg['okw:dots']){const ix=tg['okw:dots'].split(',').map(Number).filter(i=>i>=0&&i<g.length);if(ix.length>=2)g=ix.map(i=>g[i])}
+   if(tg['okw:corners'])for(const i of tg['okw:corners'].split(',').map(Number))if(g[i])g[i]=[g[i][0],g[i][1],1];
    if(!K[k].line){if(g.length>3&&g[0][0]==g.at(-1)[0]&&g[0][1]==g.at(-1)[1])g=g.slice(0,-1);if(g.length<3)return}else if(g.length<2)return;
    const o=id&&!id.includes('-')?id:null;gotS.push({k,g,o:o||undefined,s:3,t:own(tg)})};
   for(const [id,w] of wy){const tg=tags(w);
@@ -438,8 +459,9 @@ function okwFeatures(D){
   const add=(g,closed,tags)=>{const refs=g.map(p=>{id--;nodes.push(`  <node id="${id}" visible="true" lat="${p[0].toFixed(7)}" lon="${p[1].toFixed(7)}"/>`);return id});if(closed)refs.push(refs[0]);ways.push([refs,tags])};
   for(const h of D.card){const p=D.R[h.n];if(!p||p.length<2)continue;add(p,false,{golf:'hole',ref:String(h.n),...(h.par?{par:String(h.par)}:{}),...(D.pre?{name:`${D.pre} ${h.n}`}:{}),'golf:course:name':c.n})}
   // okw:dots: which saved points are his clicked dots, so Open .osm file brings back just those (TGC ignores the tag)
-  for(const f of F){const cv=sm(f.k,f.g),ix=cv.map((p,i)=>f.g.includes(p)?i:-1).filter(i=>i>=0);
-   add(cv,!K[f.k].line,{...(f.t&&kind(f.t)==f.k?f.t:{...K[f.k].tags,...(f.k=='clubhouse'?{name:`${c.n} Clubhouse`}:{})}),...(ix.length<cv.length?{'okw:dots':ix.join(',')}:{})})}
+  // okw:corners: which of those dots are sharp corners (Dec 1 2026), so they come back sharp too
+  for(const f of F){const cv=sm(f.k,f.g),ix=cv.map((p,i)=>f.g.includes(p)?i:-1).filter(i=>i>=0),cr=f.g.map((p,i)=>p[2]===1?i:-1).filter(i=>i>=0);
+   add(cv,!K[f.k].line,{...(f.t&&kind(f.t)==f.k?f.t:{...K[f.k].tags,...(f.k=='clubhouse'?{name:`${c.n} Clubhouse`}:{})}),...(ix.length<cv.length?{'okw:dots':ix.join(',')}:{}),...(cr.length?{'okw:corners':cr.join(',')}:{})})}
   // <bounds> (the tool's flat-course and local-OSM boundary steps read it): every point plus ~100 m.
   // upload="never": JOSM refuses to upload this copy (shapes copied from OSM would be doubled).
   const all=[...D.card.flatMap(h=>D.R[h.n]?.length>=2?D.R[h.n]:[]),...F.flatMap(f=>f.g)],la=all.map(p=>p[0]),lo=all.map(p=>p[1]),m=.001;
@@ -468,5 +490,8 @@ function okwFeatures(D){
    f.s=3}
   save();if(n)setTimeout(()=>{st.textContent=`Thinned ${n} shape${n>1?'s':''} back to the dots you clicked; the smooth edge is drawn through them.`},50)}
  render();
- return window.okwFeaturesApi={busy:()=>!!mode||extending()||joining,click,cancel,checkWires,openFile};
+ // a shape left half-drawn last time (page closed or left mid-shape): back on the map, ready to finish
+ if(mine.draft&&K[mine.draft.k]&&mine.draft.g?.length){const d=mine.draft;mode=d.k;pts=d.g.slice();render();
+  setTimeout(()=>{st.textContent=`Your unfinished ${K[d.k].t.toLowerCase()} from last time is back (${d.g.length} dot${d.g.length>1?'s':''}): keep clicking to finish it, or Cancel to drop it.`},60)}
+ return window.okwFeaturesApi={busy:()=>!!mode||extending()||joining,drawing:()=>!!mode&&pts.length>0,click,cancel,checkWires,openFile};
 }
