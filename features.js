@@ -135,6 +135,8 @@ function okwFeatures(D){
    if(gs.length&&(!hit||(other&&hit<gs.length/2))){const who=d.course?`${d.course}`:'another course';
     st.textContent=`Not loaded: ${file.name} is the bunker check for ${who}, not ${c.n}. Click Bunker check and pick ${c.n}'s file.`;return}
    lastCheck={e:+d.course_shift_e||0,n:+d.course_shift_n||0,osm:d.osm||'',made:d.made||''};
+   // also the course's offset on the Game tab (owner, Dec 1 2026), when it's newer than the one there
+   if('course_shift_e' in d&&(!alcur(c).made||(d.made||'')>=alcur(c).made))alrec(c,d,file.name);
    // a check made before Line up with LIDAR: its ghosts sit where the shapes were, so move them along too
    const pre=mine.lined&&d.made&&new Date(d.made.replace(' ','T'))<new Date(mine.lined.at);
    if(pre){const dla=mine.lined.n/110540,dlo=mine.lined.e/(111320*Math.cos(c.la*Math.PI/180)),mv=q=>[q[0]+dla,q[1]+dlo];
@@ -164,9 +166,9 @@ function okwFeatures(D){
   const shiftAll=(e,n,sign)=>{const dla=sign*n/110540,dlo=sign*e/(111320*Math.cos(c.la*Math.PI/180)),mv=q=>[q[0]+dla,q[1]+dlo,...q.slice(2)];
    for(const f of F)f.g=f.g.map(mv);for(const k of Object.keys(D.R))D.R[k]=D.R[k].map(mv);
    if(ghosts)for(const g of ghosts){g.outline=g.outline.map(mv);g.to=mv(g.to);g.center=mv(g.center)}};
-  lb.onclick=()=>{const a=mine.lined||lastCheck||c.al;
+  lb.onclick=()=>{const cur=alcur(c),a=mine.lined||lastCheck||(cur.e!==''||cur.n!==''?cur:null);
    if(!a){st.textContent='No offset for this course yet: run the bunker check on it (Prep Course for Editor) first, then click Bunker check and pick its file, or rebuild the guide.';return}
-   if(!mine.lined&&!a.e&&!a.n){st.textContent='Already lined up: the bunker check found no shift for this course, so there is nothing to move.';return}
+   if(!mine.lined&&!+a.e&&!+a.n){st.textContent='Already lined up: the bunker check found no shift for this course, so there is nothing to move.';return}
    if(!larm){larm=setTimeout(()=>{larm=0;lname()},6000);lb.textContent='Click again to confirm';
     st.textContent=mine.lined?`Click again to move everything back to where it was before you lined it up (${alt({e:-mine.lined.e,n:-mine.lined.n})}).`
      :`Click again to move all ${F.length} shape${F.length==1?'':'s'} and the hole lines ${alt(a)}, onto the LIDAR ground (offset from the bunker check of ${a.osm||'this course'}).`;return}

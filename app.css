@@ -96,6 +96,11 @@ input,select,textarea{border:1px solid #93A69B;background:#fff;border-radius:var
 .gp select{width:150px;flex:none;min-height:44px;padding:4px 8px;background:#0B231E;border:1px solid #3F5F56;border-radius:6px;color:#fff;font:700 16px var(--ui);text-align:right}.gp select option{color:#12302A;background:#fff}
 #gk[hidden]{display:none}.gp input::-webkit-inner-spin-button,.gp input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.gp.th input{width:150px}
 .gp :is(input,select):focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+/* Alignment panel (owner, Dec 1 2026): offset boxes like the others, the check's date and bunkers read-only */
+.gp.al{--ac:#C3A6E8}.gp output{width:150px;flex:none;min-height:44px;display:flex;align-items:center;justify-content:flex-end;padding:4px 10px;border:1px dashed #3F5F56;border-radius:6px;color:#DDE6E1;font:700 17px var(--ui);font-variant-numeric:tabular-nums}
+.gp .alnote{margin:8px 0 4px;font-size:14px;line-height:1.4;color:#DDE6E1}.gp .alnote b{color:#fff}.gp .alnote small{display:block;margin-top:4px;font-size:12px;color:#9FB5AB;overflow-wrap:anywhere}
+.gp .albtn{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.gp .btn{background:#EEF2EC;border-color:#EEF2EC;color:#12302A}.gp .btn:hover{background:#fff}.gp .alst{margin:0 0 6px;font-size:13px;color:#F2D98A;overflow-wrap:anywhere}.gp .alst:empty{display:none}
+@media print{.gp .albtn,.gp .alst{display:none}.gp output{border:0;color:#000}.gp .alnote{color:#000}}
 .bp{margin:0 0 14px}.bp a{display:block;text-align:center}.bp img{display:inline-block;width:auto;max-width:100%;height:auto;max-height:78vh;vertical-align:top;border-radius:10px;border:1px solid var(--line);background:#cfd8cc}.bp figcaption{font-size:14px;color:var(--soft);margin-top:6px}
 .bpsw{display:flex;margin:0 0 8px}.bpsw button{flex:1;min-height:40px;padding:6px 10px;font:600 15px var(--ui);border:1px solid var(--fairway-dk);background:#fff;color:var(--fairway-dk);cursor:pointer}.bpsw button:first-child{border-radius:var(--r) 0 0 var(--r)}.bpsw button:last-child{border-radius:0 var(--r) var(--r) 0;border-left:0}.bpsw button.on{background:var(--fairway-dk);color:#fff}
 @media print{.bp{display:none}}
