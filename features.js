@@ -15,8 +15,12 @@ function okwFeatures(D){
   creek:{t:'Creek',line:1,tags:{waterway:'stream'},sty:{color:'#3C8DDC',weight:4,opacity:.95}},
   water:{t:'Water',tags:{natural:'water'},sty:{fillColor:'#3C8DDC',fillOpacity:.45,color:'#BFE3FF',weight:2}},
   rough:{t:'Light rough',tags:{golf:'rough'},sty:{fillColor:'rgb(140,180,70)',fillOpacity:.35,color:'rgb(190,215,120)',weight:2}},  // owner, Nov 24 2026
+  // roads and parking lots (owner, Dec 1 2026): TGC Designer Tools' Import Automobile Roads / Surface Parking Lots read
+  // only OSM (highway road types; amenity=parking with parking=surface), never the LIDAR, so they're drawn here
+  parking:{t:'Parking lot',tags:{amenity:'parking',parking:'surface'},sty:{fillColor:'#6E6E6E',fillOpacity:.55,color:'#D8D8D8',weight:2}},
   driving_range:{t:'Driving range',tags:{golf:'driving_range'}},  // owner, Nov 24 2026; TGC makes it fairway
   fairway:{t:'Fairway',tags:{golf:'fairway'}},
+  road:{t:'Road',line:1,tags:{highway:'service'},sty:{color:'#4A4A4A',weight:6,opacity:.95}},
   cartpath:{t:'Cart path',line:1,tags:{highway:'path',golf:'cartpath',golf_cart:'designated'},sty:{color:'#F2F2F2',weight:4,opacity:.95}},
   path:{t:'Walking path',line:1,tags:{highway:'footway',golf:'path'},sty:{color:'#E0B070',weight:3,opacity:.95,dashArray:'6 5'}},
   tee:{t:'Tee',tags:{golf:'tee'}},bunker:{t:'Bunker',tags:{golf:'bunker'}},green:{t:'Green',tags:{golf:'green'}}};
@@ -31,7 +35,7 @@ function okwFeatures(D){
  const lay=L.layerGroup().addTo(map);
  let mode=null,pts=[],sel=-1,dsel=-1,joining=false,skipClick=false,nudge=null,ghostDraw=null,chg=null;
  // stacking order, bottom to top (owner, Nov 24 2026): buildings, creeks/water, rough, range, fairway, paths, tees, bunkers, greens
- const RANK={power:9,building:0,clubhouse:0,creek:1,water:1,rough:2,driving_range:3,fairway:4,path:5,cartpath:5,tee:6,bunker:7,green:8};
+ const RANK={power:9,building:0,clubhouse:0,creek:1,water:1,rough:2,parking:2,driving_range:3,fairway:4,road:5,path:5,cartpath:5,tee:6,bunker:7,green:8};
  // Alt+click picks the shape underneath (owner, Nov 25 2026: Oak Tree East has grass islands inside a bunker that the
  // bunker covers): every shape under the pointer, top first; each Alt+click selects the next one down, then wraps.
  function pickUnder(ll){const P=[ll.lat,ll.lng],k=Math.cos(ll.lat*Math.PI/180);
@@ -379,7 +383,11 @@ function okwFeatures(D){
   if(/^(stream|ditch|drain|river|canal|brook)$/.test(tg.waterway||''))return 'creek';
   const h=tg.highway||'',cart=tg.golf_cart&&tg.golf_cart!='no';
   if(/^(footway|path|track|pedestrian|cycleway|bridleway|steps)$/.test(h))return cart?'cartpath':tg.foot=='no'?null:'path';
-  if(h=='service'&&cart)return 'cartpath';return null};
+  if(h=='service'&&cart)return 'cartpath';
+  // roads and surface parking lots the way the tool reads them (OSMTGC.py _VEHICLE_ROAD_HIGHWAY_TYPES, _surface_parking_area)
+  if(/^(motorway|trunk|primary|secondary|tertiary)(_link)?$|^(unclassified|residential|living_street|service|road)$/.test(h)&&tg.motor_vehicle!='no'&&tg.access!='no')return 'road';
+  if(tg.amenity=='parking'&&tg.area!='no'&&tg.service!='parking_aisle'&&['','surface'].includes(tg.parking||'')&&!tg.building&&['','1'].includes(tg['parking:levels']||''))return 'parking';
+  return null};
  // a copied feature keeps its own OpenStreetMap tags for Save for TGC (t), minus a relation's type
  const own=tg=>{const t={...tg};delete t.type;delete t['okw:dots'];delete t['okw:corners'];return t};
  // Open .osm file (owner, Nov 24 2026): load a saved file's holes and shapes, e.g. his own hole export in
@@ -487,7 +495,7 @@ function okwFeatures(D){
  // Load OSM shapes: copy the course area's current OpenStreetMap shapes in (each once, by id) to edit and save with the rest.
  // Fairways drawn as multipolygons (outer/inner rings) come in as their outer rings only.
  $b('fload').onclick=async()=>{const b=$b('fload');b.disabled=true;st.textContent='Asking OpenStreetMap for this course\'s shapes…';
-  const bb=c.ob.join(','),q=`[out:json][timeout:50];(way["golf"~"^(green|fairway|tee|bunker|driving_range|rough|water_hazard|lateral_water_hazard|cartpath|path|clubhouse)$"](${bb});way["natural"="water"](${bb});way["building"](${bb});way["waterway"~"^(stream|ditch|drain|river|canal|brook)$"](${bb});way["highway"~"^(footway|path|track|pedestrian|cycleway|bridleway|steps)$"](${bb});way["highway"="service"]["golf_cart"](${bb});way["power"~"^(line|minor_line)$"](${bb});relation["golf"="fairway"](${bb});relation["natural"="water"](${bb}););out meta geom;`;
+  const bb=c.ob.join(','),q=`[out:json][timeout:50];(way["golf"~"^(green|fairway|tee|bunker|driving_range|rough|water_hazard|lateral_water_hazard|cartpath|path|clubhouse)$"](${bb});way["natural"="water"](${bb});way["building"](${bb});way["waterway"~"^(stream|ditch|drain|river|canal|brook)$"](${bb});way["highway"~"^(footway|path|track|pedestrian|cycleway|bridleway|steps)$"](${bb});way["highway"="service"]["golf_cart"](${bb});way["power"~"^(line|minor_line)$"](${bb});relation["golf"="fairway"](${bb});relation["natural"="water"](${bb});way["highway"~"^(motorway|trunk|primary|secondary|tertiary)(_link)?$|^(unclassified|residential|living_street|service|road)$"](${bb});way["amenity"="parking"](${bb});relation["amenity"="parking"](${bb}););out meta geom;`;
   let j;const stop=new AbortController(),t=setTimeout(()=>stop.abort(),60000);
   try{j=await Promise.any(OVERPASS.map(async u=>{const r=await fetch(u+'?data='+encodeURIComponent(q),{signal:stop.signal});if(!r.ok)throw 0;const x=await r.json();if(!x.elements)throw 0;return x}))}
   catch{st.textContent="Couldn't get an answer from OpenStreetMap. Its servers may be busy; try again in a few minutes.";b.disabled=false;return}finally{clearTimeout(t);stop.abort()}
@@ -496,6 +504,8 @@ function okwFeatures(D){
    const rings=e.type=='way'?[e.geometry]:(e.members||[]).filter(m=>m.role=='outer'&&m.geometry).map(m=>m.geometry);
    rings.forEach((r,ri)=>{const id=`${e.type[0]}${e.id}${rings.length>1?'.'+ri:''}`;if(have.has(id)||!r||r.length<2)return;
     let g=r.map(p=>[p.lat,p.lon]);if(!K[k].line){if(g.length>3&&g[0][0]==g.at(-1)[0]&&g[0][1]==g.at(-1)[1])g.pop();if(g.length<3)return}
+    // course already lined up with the LIDAR (Dec 1 2026): shapes copied in later get the same move
+    if(mine.lined){const dla=mine.lined.n/110540,dlo=mine.lined.e/(111320*Math.cos(c.la*Math.PI/180));g=g.map(q=>[q[0]+dla,q[1]+dlo])}
     F.push({k,g,o:id,s:3,t:own(e.tags||{})});have.add(id);n++})}
   save();render();st.textContent=n?`Copied ${n} shape${n>1?'s':''} from OpenStreetMap: ${count()} in all. They're yours to edit now.`:'OpenStreetMap has no other shapes here that aren\'t already copied.'};
  // Save for TGC: every hole (drawn or from OpenStreetMap) and every shape in one file, new ids throughout.
@@ -534,6 +544,12 @@ function okwFeatures(D){
      if(ok||(sharp(f.k)&&f.s==1)){f.g=c;n++}}}
    f.s=3}
   save();if(n)setTimeout(()=>{st.textContent=`Thinned ${n} shape${n>1?'s':''} back to the dots you clicked; the smooth edge is drawn through them.`},50)}
+ // tidy toolbar (owner, Dec 1 2026: "getting crowded"): one job per row. File buttons go up beside Export to OSM,
+ // the view and LIDAR buttons get their own "View:" row, and the Shapes row keeps only shape buttons (plus the
+ // selected-shape tools that appear when needed).
+ {const vw=$b('dview');if(vw)['dshp','dbg','dlines','dground','dlidpic','dbcheck','dlineup'].forEach(i=>{const e=$b(i);if(e)vw.append(e)});
+  const top=$b('dimp');if(top){['fopen','fload','fwire','ftgc'].forEach(i=>{const e=$b(i);if(e)top.before(e)});top.before(Object.assign(document.createElement('span'),{className:'tsep'}))}
+  row.querySelector('.fsp')?.remove()}
  render();
  // a shape left half-drawn last time (page closed or left mid-shape): back on the map, ready to finish
  if(mine.draft&&K[mine.draft.k]&&mine.draft.g?.length){const d=mine.draft;mode=d.k;pts=d.g.slice();render();
