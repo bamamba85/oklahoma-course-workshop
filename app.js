@@ -194,15 +194,20 @@ const SHAPE_STYLE={driving_range:{fillColor:'rgb(200,235,120)',fillOpacity:.27,c
 // Satellite layers: USGS's ready-made tiles stop at zoom 16, so from 17 up the sharper USGS NAIP photos are asked for
 // tile by tile (sharp to about 18, enlarged past that). The zoom-16 tiles stay underneath in case NAIP is slow or down.
 const NAIP='https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage';
+// Photo shift (owner, Dec 1 2026): the hole editor sets PSHIFT (metres east/north: where the photo shows a thing minus
+// where the course's LIDAR has it, measured by Build Kit/photo_shift.py) and each photo tile is fetched that far over,
+// so the photo sits on the LIDAR ground. Zero everywhere else. PHOTOS lists the photo layers to redraw.
+const PSHIFT={e:0,n:0},PHOTOS=[];
 function imagery(map,max){const u=L.tileLayer(USGS,{maxNativeZoom:16,maxZoom:max,attribution:'USGS'}).addTo(map);
- const N=L.TileLayer.extend({getTileUrl(c){const W=20037508.342789244,s=2*W/2**c.z,x=-W+c.x*s,y=W-c.y*s;
+ const N=L.TileLayer.extend({getTileUrl(c){const W=20037508.342789244,s=2*W/2**c.z;let x=-W+c.x*s,y=W-c.y*s;
+  if(PSHIFT.e||PSHIFT.n){const k=Math.cos(Math.atan(Math.sinh((y-s/2)/6378137)));x+=PSHIFT.e/k;y+=PSHIFT.n/k}
   // format=jpgpng (Nov 24 2026): for some exact tiles the service answers format=jpg with a solid black picture every
   // time (Jimmie Austin: 3 of 49 zoom-17 tiles); the same tile as jpgpng is fine, and gaps come back see-through
   return `${NAIP}?bbox=${x},${y-s},${x+s},${y}&bboxSR=3857&imageSR=3857&size=256,256&format=jpgpng&f=image`}});
  // Nov 25 2026: jpgpng spoils other tiles the same way (Oak Tree East: one zoom-18 tile always purple, colour-infrared).
  // So every photo tile is looked at as it arrives (USGS allows reading the pixels) and a black or purple one is asked
  // for again as png, then jpg.
- const nl=new N('',{minZoom:17,maxNativeZoom:18,maxZoom:max,attribution:'USGS NAIP',crossOrigin:'anonymous'}).addTo(map);
+ const nl=new N('',{minZoom:17,maxNativeZoom:18,maxZoom:max,attribution:'USGS NAIP',crossOrigin:'anonymous'}).addTo(map);PHOTOS.push(nl);
  const cv=document.createElement('canvas');cv.width=cv.height=24;const cx=cv.getContext('2d',{willReadFrequently:true});
  nl.on('tileload',e=>{const t=e.tile;let d;try{cx.clearRect(0,0,24,24);cx.drawImage(t,0,0,24,24);d=cx.getImageData(0,0,24,24).data}catch{return}
   let dark=0,seen=0,rg=0,bg=0;for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;seen++;if(Math.max(d[i],d[i+1],d[i+2])<8)dark++;rg+=d[i]-d[i+1];bg+=d[i+2]-d[i+1]}

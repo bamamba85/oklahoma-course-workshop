@@ -23,6 +23,10 @@ function okwFeatures(D){
  // see-through fills (owner, Nov 24 2026: tees hard to see under a shape while tracing); fainter still while drawing
  const sty=k=>{const s={...(K[k].sty||{...SHAPE_STYLE[k],opacity:1})};if(s.fillOpacity!=null)s.fillOpacity=Math.min(.3,s.fillOpacity*.5)*(mode?.5:1);return s};
  const F=mine.f=mine.f||[];
+ // Shapes drawn while the view is on the LIDAR position (LIDAR picture or LIDAR view showing, or the photo moved onto the
+ // LIDAR by its photo shift) are marked L: they already sit on the game ground, so Line up with LIDAR leaves them alone
+ // (owner, Dec 1 2026: it should move only the OpenStreetMap / unshifted-photo shapes).
+ const atLidar=()=>!!(PSHIFT.e||PSHIFT.n)||['dlidpic','dground'].some(i=>$b(i)?.getAttribute('aria-pressed')=='true');
  map.createPane('feat').style.zIndex=380;
  const lay=L.layerGroup().addTo(map);
  let mode=null,pts=[],sel=-1,dsel=-1,joining=false,skipClick=false,nudge=null,ghostDraw=null,chg=null;
@@ -94,12 +98,24 @@ function okwFeatures(D){
     if(t=='tEXt'){const d=b.subarray(i+8,i+8+n),z=d.indexOf(0);if(new TextDecoder('latin1').decode(d.subarray(0,z))==key)return new TextDecoder('latin1').decode(d.subarray(z+1))}
     if(t=='IEND')break;i+=12+n}return null};
   const ppick=document.createElement('input');ppick.type='file';ppick.accept='.png';ppick.hidden=true;$b('dfeat').append(ppick);
+  // Photo shift (owner, Dec 1 2026): photo_shift.py stores inside the picture how far the USGS photo sits from this
+  // course's LIDAR ("okw-photoshift"); the photo is then fetched that far over (PSHIFT in app.js) so photo, LIDAR picture
+  // and game ground line up. Remembered with the course (mine.pshift), so it's on from the start next time.
+  const pdir=(v,a,b)=>`${Math.abs(v).toFixed(1)} m ${v>=0?a:b}`;
+  const setShift=p=>{PSHIFT.e=+p.e||0;PSHIFT.n=+p.n||0;PHOTOS.forEach(l=>l.redraw())};
+  if(mine.pshift)setShift(mine.pshift);
   const usePic=async file=>{const buf=await file.arrayBuffer(),txt=pngText(buf,'okw-bounds');
    if(!txt){st.textContent=`${file.name} has no position inside it. Pick the "… lidar picture.png" that lidar_picture.py made.`;return}
    const m=JSON.parse(txt),bb=L.latLngBounds([[m.south,m.west],[m.north,m.east]]);
    if(pic)map.removeLayer(pic);pic=L.imageOverlay(URL.createObjectURL(new Blob([buf],{type:'image/png'})),bb,{pane:'lidpic',interactive:false}).addTo(map);
    pb.setAttribute('aria-pressed','true');pb.textContent='LIDAR picture on';
-   st.textContent=`LIDAR picture ${file.name} (${m.res_m} m a pixel, ${m.made}). Click the button to hide or show it.`+(map.getBounds().intersects(bb)?'':' It is not over this course: is it the right file?')};
+   let ps=null;try{ps=JSON.parse(pngText(buf,'okw-photoshift')||'null')}catch{}
+   const near=map.getBounds().intersects(bb);let pm='';
+   if(ps&&ps.use&&near){setShift(ps);mine.pshift={e:ps.e,n:ps.n,made:ps.made,file:file.name};save();
+    pm=` The USGS photo is moved ${pdir(-ps.e,'east','west')} and ${pdir(-ps.n,'north','south')} to sit on this LIDAR (measured ${ps.made}).`}
+   else if(ps&&!ps.use)pm=' The photo shift in this picture wasn\'t clear enough, so the photo stays where it is.';
+   else if(!ps)pm=' No photo shift in this picture yet (run photo_shift.py on the course folder), so the photo stays where it is.';
+   st.textContent=`LIDAR picture ${file.name} (${m.res_m} m a pixel, ${m.made}). Click the button to hide or show it.`+(near?pm:' It is not over this course: is it the right file?')};
   ppick.onchange=()=>{if(ppick.files[0])usePic(ppick.files[0])};
   pb.onclick=async()=>{if(pic){const on=pb.getAttribute('aria-pressed')!='true';pb.setAttribute('aria-pressed',on);pb.textContent=on?'LIDAR picture on':'LIDAR picture off';on?pic.addTo(map):map.removeLayer(pic);return}
    if(window.showOpenFilePicker&&!plain){let fh;
@@ -126,7 +142,7 @@ function okwFeatures(D){
   const useCheck=async file=>{let d;try{d=JSON.parse(await file.text())}catch{st.textContent=`${file.name} isn't a bunker check file.`;return}
    if(!Array.isArray(d.bunkers)){st.textContent=`${file.name} isn't a bunker check file.`;return}
    const bs=F.filter(f=>f.k=='bunker');
-   if(!bs.length){st.textContent=`Not loaded: there are no bunkers on the map yet. Open the course's .osm (or Load OSM shapes) first, then click Bunker check.`;return}
+   if(!bs.length&&d.bunkers.length){st.textContent=`Not loaded: there are no bunkers on the map yet. Open the course's .osm (or Load OSM shapes) first, then click Bunker check.`;return}
    const gs=d.bunkers.map(b=>{let best=null,bd=4;for(const f of bs){const dd=mdist(mid(sm('bunker',f.g)),b.center);if(dd<bd){bd=dd;best=f}}
     const to=mid(b.outline);return {label:b.label,outline:b.outline,center:b.center,to,f:best}});
    // Wrong-course guard (owner, Nov 25 2026: loaded Lincoln East's file on Arrowhead): the file names the tgc.osm it was
@@ -134,6 +150,7 @@ function okwFeatures(D){
    const hit=gs.filter(g=>g.f).length,other=d.osm&&!String(d.osm).toLowerCase().startsWith(slug.toLowerCase()+' ');
    if(gs.length&&(!hit||(other&&hit<gs.length/2))){const who=d.course?`${d.course}`:'another course';
     st.textContent=`Not loaded: ${file.name} is the bunker check for ${who}, not ${c.n}. Click Bunker check and pick ${c.n}'s file.`;return}
+   if(!gs.length&&other&&/tgc/i.test(d.osm)){st.textContent=`Not loaded: ${file.name} was made from ${d.osm}, another course's file. Click Bunker check and pick ${c.n}'s file.`;return}
    lastCheck={e:+d.course_shift_e||0,n:+d.course_shift_n||0,osm:d.osm||'',made:d.made||''};
    // also the course's offset on the Game tab (owner, Dec 1 2026), when it's newer than the one there
    if('course_shift_e' in d&&(!alcur(c).made||(d.made||'')>=alcur(c).made))alrec(c,d,file.name);
@@ -145,7 +162,10 @@ function okwFeatures(D){
    ghosts=gs;
    gfile=file.name;cb.setAttribute('aria-pressed','true');cb.textContent='Bunker check on';render();
    const miss=ghosts.filter(g=>!g.f).length,sh=mine.lined?' This course is lined up with the LIDAR here, so leave the CFS Alignment Viewer at 0.':(d.course_shift_e||d.course_shift_n)?` Set the whole-course shift in the tool's CFS Alignment Viewer: E/W ${(+d.course_shift_e).toFixed(1)}, N/S ${(+d.course_shift_n).toFixed(1)} (the ghosts allow for it).`:'';
-   st.textContent=`Bunker check: ${gh_left} bunker${gh_left==1?'':'s'} to move onto their dashed outlines (pink). Drag each bunker onto its outline; it disappears when the bunker is on it.`+sh+(miss?` ${miss} couldn't be matched to a bunker here (moved already, or a different file?).`:'');
+   // greens first (Dec 1 2026): the course shift now usually comes from the greens; say so, and point to Line up
+   const from=d.shift_from=='greens'?` Course shift measured on ${d.greens_clear} greens: E/W ${(+d.course_shift_e).toFixed(1)}, N/S ${(+d.course_shift_n).toFixed(1)} m${mine.lined?'':' (click Line up with LIDAR to move the OpenStreetMap shapes onto it)'}.`:'';
+   if(!d.bunkers.length){st.textContent=`Bunker check: no bunkers to move.`+from+(from?'':sh);return}
+   st.textContent=`Bunker check: ${gh_left} bunker${gh_left==1?'':'s'} to move onto their dashed outlines (pink). Drag each bunker onto its outline; it disappears when the bunker is on it.`+(from||sh)+(miss?` ${miss} couldn't be matched to a bunker here (moved already, or a different file?).`:'');
    const b=L.latLngBounds(ghosts.flatMap(g=>g.outline));if(b.isValid()&&!map.getBounds().intersects(b))map.fitBounds(b,{padding:[40,40]})};
   const cpick=document.createElement('input');cpick.type='file';cpick.accept='.json';cpick.hidden=true;$b('dfeat').append(cpick);
   cpick.onchange=()=>{if(cpick.files[0])useCheck(cpick.files[0])};
@@ -164,14 +184,14 @@ function okwFeatures(D){
   let larm=0;const lname=()=>{lb.textContent=mine.lined?'Lined up with LIDAR ✓':'Line up with LIDAR';lb.setAttribute('aria-pressed',!!mine.lined);
    lb.title=mine.lined?`Everything was moved ${alt(mine.lined)} onto the LIDAR ground; click twice to move it back`:'Move every shape and hole line by this course\'s bunker-check offset, so they sit on the LIDAR ground'};lname();
   const shiftAll=(e,n,sign)=>{const dla=sign*n/110540,dlo=sign*e/(111320*Math.cos(c.la*Math.PI/180)),mv=q=>[q[0]+dla,q[1]+dlo,...q.slice(2)];
-   for(const f of F)f.g=f.g.map(mv);for(const k of Object.keys(D.R))D.R[k]=D.R[k].map(mv);
+   for(const f of F)if(!f.L)f.g=f.g.map(mv);for(const k of Object.keys(D.R))D.R[k]=D.R[k].map(mv);
    if(ghosts)for(const g of ghosts){g.outline=g.outline.map(mv);g.to=mv(g.to);g.center=mv(g.center)}};
   lb.onclick=()=>{const cur=alcur(c),a=mine.lined||lastCheck||(cur.e!==''||cur.n!==''?cur:null);
    if(!a){st.textContent='No offset for this course yet: run the bunker check on it (Prep Course for Editor) first, then click Bunker check and pick its file, or rebuild the guide.';return}
-   if(!mine.lined&&!+a.e&&!+a.n){st.textContent='Already lined up: the bunker check found no shift for this course, so there is nothing to move.';return}
+   if(!mine.lined&&!+a.e&&!+a.n){st.textContent='Already lined up: the check found no shift for this course, so there is nothing to move. (Checks made before Dec 1 2026 used bunkers only: run Prep Course for Editor choice 2 again so the greens are measured too, then click Bunker check and pick the new file.)';return}
    if(!larm){larm=setTimeout(()=>{larm=0;lname()},6000);lb.textContent='Click again to confirm';
     st.textContent=mine.lined?`Click again to move everything back to where it was before you lined it up (${alt({e:-mine.lined.e,n:-mine.lined.n})}).`
-     :`Click again to move all ${F.length} shape${F.length==1?'':'s'} and the hole lines ${alt(a)}, onto the LIDAR ground (offset from the bunker check of ${a.osm||'this course'}).`;return}
+     :(()=>{const n=F.filter(f=>!f.L).length,k=F.length-n;return `Click again to move ${n} shape${n==1?'':'s'} and the hole lines ${alt(a)}, onto the LIDAR ground (offset from the check of ${a.osm||'this course'}).`+(k?` ${k} shape${k==1?'':'s'} you drew on the LIDAR position stay put.`:'')})();return}
    clearTimeout(larm);larm=0;let msg;
    if(mine.lined){shiftAll(mine.lined.e,mine.lined.n,-1);delete mine.lined;msg='Moved back to where they were. Set the offset in the CFS Alignment Viewer again when you build.'}
    else{shiftAll(+a.e,+a.n,1);mine.lined={e:+a.e,n:+a.n,at:new Date().toISOString(),osm:a.osm||''};
@@ -287,7 +307,7 @@ function okwFeatures(D){
  function start(k){if(D.placing())D.stopPlacing();joining=false;if(mode==k){cancel();return}showShapes();pts=[];if(mine.draft){delete mine.draft;save()}sel=-1;mode=k;render()}
  function cancel(){mode=null;pts=[];if(mine.draft)draft();render()}
  function finish(){const v=K[mode];if(pts.length<(v.line?2:3)){st.textContent=v.line?'A path needs at least 2 points.':'A shape needs at least 3 points.';return}
-  snap();F.push({k:mode,g:pts.slice(),s:3});delete mine.draft;save();const k=mode;mode=null;pts=[];sel=-1;render();st.textContent=`${K[k].t} added. `+st.textContent}
+  snap();F.push({k:mode,g:pts.slice(),s:3,...(atLidar()?{L:1}:{})});delete mine.draft;save();const k=mode;mode=null;pts=[];sel=-1;render();st.textContent=`${K[k].t} added. `+st.textContent}
  // with a shape selected, another type of the same sort (line <-> line, area <-> area) changes it (owner, Nov 24 2026:
  // walking path -> cart path); otherwise the button starts drawing a new shape of that type.
  // Double-check (owner, Nov 28 2026: a green still selected after moving away kept turning into a bunker): the first
