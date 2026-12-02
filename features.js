@@ -63,7 +63,10 @@ function okwFeatures(D){
  function undo(){if(mode){if(pts.length){pts.pop();draft();render()}else cancel();return}
   if(!hist.length){st.textContent='Nothing to undo.';return}
   F.splice(0,F.length,...JSON.parse(hist.pop()));sel=-1;save();render();st.textContent='Undone. '+st.textContent}
- const icon=(cls,sz)=>L.divIcon({className:'',html:`<div class="${cls}" style="width:${sz}px;height:${sz}px"></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
+ // grab (owner, Dec 1 2026: "struggle to select"): a dot can carry a bigger invisible area around it (same look)
+ const icon=(cls,sz,grab=0)=>{const S=sz+grab;return L.divIcon({className:'',html:`<div style="width:${S}px;height:${S}px;display:flex;align-items:center;justify-content:center"><div class="${cls}" style="width:${sz}px;height:${sz}px;flex:none"></div></div>`,iconSize:[S,S],iconAnchor:[S/2,S/2]})};
+ // an invisible band about 16 px wide along a line or edge, so a click near it counts as on it (looks unchanged)
+ const HIT={pane:'feat',weight:16,opacity:0.001,fill:false,color:'#000'};
  // the toolbar row
  const row=$b('dfeat');
  // buttons top-of-stack first (owner, Nov 24 2026): Green, Bunker, Tee ... Building
@@ -221,24 +224,28 @@ function okwFeatures(D){
   // a shape keeps only his clicked dots (g); the smooth curve through them is drawn here and saved by Save for TGC
   // (owner, Nov 24 2026: "too many points")
   F.map((f,i)=>i).sort((a,b)=>(RANK[F[a].k]??9)-(RANK[F[b].k]??9)||a-b).forEach(i=>{const f=F[i];if(i==sel)return;const v=K[f.k];const s={...sty(f.k),pane:'feat'};
-   const g=v.line?L.polyline(sm(f.k,f.g),s):L.polygon(sm(f.k,f.g),s);g.on('click',e=>{L.DomEvent.stopPropagation(e);if(e.originalEvent.altKey&&!mode&&!D.placing()&&!joining&&pickUnder(e.latlng))return;if(joining){join(i);return}if(mode||D.placing()||extending()){if(D.placing()&&!mode&&!extending())return;click(e.latlng);return}sel=i;dsel=-1;render()});g.addTo(lay)});
+   const g=v.line?L.polyline(sm(f.k,f.g),s):L.polygon(sm(f.k,f.g),s);const pick=e=>{L.DomEvent.stopPropagation(e);if(e.originalEvent.altKey&&!mode&&!D.placing()&&!joining&&pickUnder(e.latlng))return;if(joining){join(i);return}if(mode||D.placing()||extending()){if(D.placing()&&!mode&&!extending())return;click(e.latlng);return}sel=i;dsel=-1;render()};
+   g.on('click',pick);g.addTo(lay);if(v.line)L.polyline(sm(f.k,f.g),HIT).on('click',pick).addTo(lay)});
   if(sel>=0){const f=F[sel],v=K[f.k],s={...sty(f.k),pane:'feat',weight:(sty(f.k).weight||2)+2,color:'#FFD84A'};
    const g=v.line?L.polyline(sm(f.k,f.g),s):L.polygon(sm(f.k,f.g),s);
    // move the whole shape (owner, Nov 25 2026): press inside the selected shape (or on its line) and drag; the map
    // stays still. A click without dragging still adds a dot on the edge.
-   g.on('mousedown',e=>{if(mode||joining||extending()||e.originalEvent.button||e.originalEvent.altKey)return;L.DomEvent.stopPropagation(e);map.dragging.disable();
+   // the grab band along the selected shape's line or edge gets the same press-to-move and click-to-add-a-dot
+   const band=L.polyline(v.line?sm(f.k,f.g):[...sm(f.k,f.g),sm(f.k,f.g)[0]],HIT);
+   [g,band].forEach(h=>h.on('mousedown',e=>{if(mode||joining||extending()||e.originalEvent.button||e.originalEvent.altKey)return;L.DomEvent.stopPropagation(e);map.dragging.disable();
     const p0=map.mouseEventToContainerPoint(e.originalEvent),ll0=e.latlng,orig=f.g.map(q=>q.slice());let moving=false;
     const mv=ev=>{if(!moving&&p0.distanceTo(ev.containerPoint)<4)return;if(!moving){moving=true;snap();lay.eachLayer(l=>{if(l instanceof L.Marker)l.setOpacity(0)})}
      const dla=ev.latlng.lat-ll0.lat,dlo=ev.latlng.lng-ll0.lng;f.g=orig.map(q=>[q[0]+dla,q[1]+dlo,...q.slice(2)]);g.setLatLngs(sm(f.k,f.g));moved(dla,dlo)};
     const up=()=>{map.off('mousemove',mv);document.removeEventListener('mouseup',up);map.dragging.enable();
      if(moving){f.ed=1;skipClick=true;setTimeout(()=>skipClick=false,0);save();const t=st.textContent;render();st.textContent=t}};
-    map.on('mousemove',mv);document.addEventListener('mouseup',up)});
-   g.on('click',e=>{L.DomEvent.stopPropagation(e);if(skipClick)return;if(e.originalEvent.altKey&&!mode&&!joining&&pickUnder(e.latlng))return;if(joining){joining=false;render();return}if(mode||extending()){click(e.latlng);return}
+    map.on('mousemove',mv);document.addEventListener('mouseup',up)}));
+   [g,band].forEach(h=>h.on('click',e=>{L.DomEvent.stopPropagation(e);if(skipClick)return;if(e.originalEvent.altKey&&!mode&&!joining&&pickUnder(e.latlng))return;if(joining){joining=false;render();return}if(mode||extending()){click(e.latlng);return}
     // add a dot on the nearest edge
     const pt=map.latLngToLayerPoint(e.latlng),n=f.g.length,ring=!v.line;let best=1,bd=1e18;
     for(let j=1;j<=(ring?n:n-1);j++){const a=f.g[j-1],b=f.g[j%n];const d=L.LineUtil.pointToSegmentDistance(pt,map.latLngToLayerPoint(a),map.latLngToLayerPoint(b));if(d<bd){bd=d;best=j}}
-    snap();f.g.splice(best,0,[e.latlng.lat,e.latlng.lng]);f.ed=1;dsel=best;save();render()});g.addTo(lay);
-   f.g.forEach((q,j)=>{const m=L.marker(q,{draggable:true,autoPan:true,icon:icon((j==dsel?'fdot on':'fdot')+(q[2]===1?' corner':''),j==dsel?16:12),zIndexOffset:j==dsel?2100:2000}).addTo(lay);
+    snap();f.g.splice(best,0,[e.latlng.lat,e.latlng.lng]);f.ed=1;dsel=best;save();render()}));g.addTo(lay);band.addTo(lay);
+   // the selected shape's dots: same look, ~22 px to grab (not while drawing, where a near click must place a new dot)
+   f.g.forEach((q,j)=>{const m=L.marker(q,{draggable:true,autoPan:true,icon:icon((j==dsel?'fdot on':'fdot')+(q[2]===1?' corner':''),j==dsel?16:12,10),zIndexOffset:j==dsel?2100:2000}).addTo(lay);
     m.on('dragstart',()=>{snap();dsel=j});m.on('drag',e=>{const ll=e.target.getLatLng();f.g[j]=[ll.lat,ll.lng,...f.g[j].slice(2)];g.setLatLngs(sm(f.k,f.g))});m.on('dragend',()=>{f.ed=1;save();render()});
     // click a dot to pick it (then Delete removes it)
     m.on('click',e=>{L.DomEvent.stopPropagation(e);dsel=dsel==j?-1:j;render()});
