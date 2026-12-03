@@ -120,7 +120,8 @@ async function home(){
   // Sort (owner, Nov 19 2026): name A-Z / Z-A, town, longest / shortest first; courses with no yardage go last either way
   const o=$('sort').value,nm=(a,b)=>a.n.localeCompare(b.n),len=d=>(a,b)=>(!a.y)-(!b.y)||d*((a.y||0)-(b.y||0))||nm(a,b);
   R.sort(o=='c'?(a,b)=>a.ci.localeCompare(b.ci)||nm(a,b):o=='nz'?(a,b)=>nm(b,a):o=='y'?len(-1):o=='ys'?len(1):nm);
-  $('ct').textContent=R.length+(R.length==1?' course':' courses')+(q?', searching all tabs':'');
+  const fl=fr?fr+' Country':ft;   // a picked map colour says so above the list, with a way out (Dec 3 2026)
+  $('ct').innerHTML=esc(R.length+(R.length==1?' course':' courses')+(q?', searching all tabs':''))+(fl?` · <b>${esc(fl)} only</b> <button type="button" class="clrf" id="clrf">Show all</button>`:'');
   $('rows').innerHTML=R.length?R.map(c=>`<li><a data-s="${c.s}" href="course.html?c=${c.s}"><b>${esc(c.n)}${c.st=='Unconfirmed'?' <span class="nc">Not Confirmed</span>':''}</b><span class="num">${[c.p?'Par '+c.p:'',c.y?fmt(c.y)+' yds':''].filter(Boolean).join(', ')}</span><span class="m">${esc(c.ci)}${c.mx==null?', not on the map yet':''}, <span class="mine ${s[c.s]?.st?s[c.s].st.split(' ')[0]:'auto'}">${esc(slbl(stat(c,s)))}</span></span>${c.st=='Inactive'?'<span class="num"><span class="lost">Inactive</span></span>':`<span class="num tier ${c.tier}">${c.tier}</span>`}</a></li>`).join(''):'<li class="empty">No courses match. Clear the search, tap the selected map color again, or choose another tab.</li>';
   const show=new Set(R.map(c=>c.s));for(const k in pins)pins[k].classList.toggle('off',!show.has(k));save()}
  // The search, tab, sort, filters and scroll position stay for this browser tab, so coming back to the list keeps them.
@@ -130,6 +131,9 @@ async function home(){
  if(saved){tab=Math.max(0,T.findIndex(t=>t[0]===saved.tabn));  // the tab is kept by name; anything else opens on Everything
   $('q').value=saved.q||'';$('sort').value=saved.sort||'n';if($('sort').selectedIndex<0)$('sort').value='n';$('mst').value=saved.mst=='-'?'':saved.mst||'';if($('mst').selectedIndex<0)$('mst').value='';$('dif').value=saved.dif||'';if($('dif').selectedIndex<0)$('dif').value='';
   view=saved.view=='reg'?'reg':'tier';ft=saved.ft||'';fr=saved.fr||'';
+  // a picked map colour (region or data level) stays only when coming Back from a course page; a refresh or a new visit
+  // shows the whole map again (owner, Dec 3 2026: Frontier Country stayed picked and he thought courses were lost)
+  try{if((performance.getEntriesByType('navigation')[0]||{}).type!=='back_forward')ft=fr=''}catch{}
   [...$('tabs').children].forEach((x,i)=>x.setAttribute('aria-selected',i==tab));[...$('views').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.v==view))}
  addEventListener('pagehide',save);
  // Top button (owner, Nov 19 2026): PC, phones and tablets (his Fire HD 10 has no tap-the-clock shortcut); shows after
@@ -147,6 +151,7 @@ async function home(){
   $('key').innerHTML=items.map(i=>`<button type="button" data-k="${esc(i[0])}" aria-pressed="${sel==i[0]}" style="--c:${i[2]}">${rg?`<span>${esc(i[0])}<span class="kc"> Country</span></span>`:`<span>${esc(i[0])}<span class="kd">: ${esc(i[1])}</span></span>`} <small>${i[3]}</small></button>`).join('')}
  $('views').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.v==view)return;view=b.dataset.v;ft=fr='';[...$('views').children].forEach(x=>x.setAttribute('aria-pressed',x==b));paint();draw()};
  $('key').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;if(view=='reg')fr=fr==k?'':k;else ft=ft==k?'':k;paint();draw()};
+ $('ct').onclick=e=>{if(e.target.id=='clrf'){ft=fr='';paint();draw()}};
  paint();
  const ev=(el,sel)=>{el.addEventListener('mouseover',e=>{const a=e.target.closest(sel);if(a)mark(a.dataset.s,true)});el.addEventListener('mouseout',e=>{const a=e.target.closest(sel);if(a)mark(a.dataset.s,false)});el.addEventListener('focusin',e=>{const a=e.target.closest(sel);if(a)mark(a.dataset.s,true)});el.addEventListener('focusout',e=>{const a=e.target.closest(sel);if(a)mark(a.dataset.s,false)})};
  ev($('rows'),'a');ev(svg,'.pin');svg.addEventListener('mouseleave',clear);$('rows').addEventListener('mouseleave',clear);addEventListener('pageshow',e=>{clear();if(e.persisted){progress(D);draw()}});addEventListener('scroll',()=>{if(cur&&document.activeElement?.dataset?.s===cur)return;clear()},{passive:true,capture:true});draw();
