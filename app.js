@@ -313,21 +313,22 @@ const GL=['Fairway Texture','Fairway Mow Width','Fairway Mow Intensity','Light R
  'Bunker Mask','Bunker High-Res Stamping','Bunker Base Depth','Bunker Lip Depth','Bunker Lip Start','Bunker Lip Steepness','Bunker Default Pot','Backdrop','Align E/W','Align N/S',
  // read from his .course files only (owner, Dec 3 2026; import_game_settings.file_extras, courseSettings()): CSV columns AL-BM
  'Tee Marker Width','Light Time','Light Orientation',...GCOND.map(x=>x[0]),...GSIZE.map(x=>x[0]),'Fairway End','Green Bunkers','Tee Texture',...GTYPE,...TSETS,
- ...[1,2,3,4,5].map(i=>'Path Slot '+i),...['Road','Parking Lot','Cart Path','Walking Path'].flatMap(k=>['Width','Edge','Slot','Edge Slot'].map(p=>`Path ${k} ${p}`))];
+ ...[1,2,3,4,5].map(i=>'Path Slot '+i),...['Street','Road','Parking Lot','Cart Path','Sidewalk'].flatMap(k=>['Width','Edge','Slot','Edge Slot'].map(p=>`Path ${k} ${p}`)),
+ 'Light Inclination'];  // added last (Dec 4 2026) so the CSV's earlier columns don't move
 // Paths (owner, Dec 3 2026): the game's five path slots (① on top of everything, ⑤ under everything) and which slot each
 // kind of path uses, with its edge (secondary) surface; an edge must sit in a lower slot than its path (pcheck()).
-const PKINDS=[['Road','Road'],['Parking Lot','Parking'],['Cart Path','Cart path'],['Walking Path','Walking']],CIRC=['','①','②','③','④','⑤'];
+const PKINDS=[['Street','Street'],['Road','Road'],['Parking Lot','Parking'],['Cart Path','Cart path'],['Sidewalk','Sidewalk']],CIRC=['','①','②','③','④','⑤'];
 // Backdrop (owner, Nov 30 2026): the game's Backdrop menu is 6 pictures with no names, so it's the picture's place, 1-6.
 // Mask: "Both" is the game's word (owner's screenshot, Dec 3 2026; was "Brush & Spline")
 // Tee Color (owner's picker screenshots, Dec 3 2026): each tee set (1-5) picks one of 6 colours, stored in the file's
 // teeColours in the picker's order (0 Green, 1 Black, 2 Blue, 3 White, 4 Red, 5 Gold); Trosper = Red, Green, White, Blue
 const GTCOL={Green:'#1F5C46',Black:'#2B2B2B',Blue:'#1736A8',White:'#DDDFE0',Red:'#A3142B',Gold:'#C2A93A'};
 const GOPT={...Object.fromEntries(TSETS.map(k=>[k,Object.keys(GTCOL)])),'Bunker Mask':['Off','Brush Only','Spline Only','Both'],'Bunker High-Res Stamping':['On','Off'],'Bunker Default Pot':['On','Off'],'Tee Marker Width':['Very Narrow','Narrow','Standard','Wide']};
-const GLAB={'Tee Marker Width':'Marker Width','Tee Marker':'Markers','Tee Box Size':'Box Size (yd)','Tee Shape':'Shape','Tee Texture':'Texture',...Object.fromEntries(TSETS.map(k=>[k,k])),'Light Time':'Time of Day','Light Orientation':'Orientation',
- 'Fairway Width':'Width (yd)','Fairway Texture':'Texture','Fairway Firmness':'Firmness','Fairway Roll':'Roll','Fairway Start':'Start','Fairway End':'End','Fairway Edge':'Edge',
- 'Green Size':'Size (yd)','Green Slope':'Slope','Green Texture':'Texture','Green Firmness':'Firmness','Green Speed':'Speed (stimp)','Green Fringe Width':'Fringe Width','Green Flag':'Flag Texture',
- 'Light Rough Width':'Light Width (yd)','Light Rough Texture':'Light Texture','Light Rough Firmness':'Light Firmness','Light Rough Roll':'Light Roll',
- 'Heavy Rough Width':'Heavy Width (yd)','Heavy Rough Texture':'Heavy Texture','Heavy Rough Firmness':'Heavy Firmness','Heavy Rough Roll':'Heavy Roll',
+const GLAB={'Tee Marker Width':'Marker Width','Tee Marker':'Markers','Tee Box Size':'Box Size','Tee Shape':'Shape','Tee Texture':'Texture',...Object.fromEntries(TSETS.map(k=>[k,k])),'Light Time':'Time of Day','Light Orientation':'Orientation','Light Inclination':'Inclination',
+ 'Fairway Width':'Width','Fairway Texture':'Texture','Fairway Firmness':'Firmness','Fairway Roll':'Roll','Fairway Start':'Start','Fairway End':'End','Fairway Edge':'Edge',
+ 'Green Size':'Size','Green Slope':'Slope','Green Texture':'Texture','Green Firmness':'Firmness','Green Speed':'Speed (stimp)','Green Fringe Width':'Fringe Width','Green Flag':'Flag Texture',
+ 'Light Rough Width':'Light Width','Light Rough Texture':'Light Texture','Light Rough Firmness':'Light Firmness','Light Rough Roll':'Light Roll',
+ 'Heavy Rough Width':'Heavy Width','Heavy Rough Texture':'Heavy Texture','Heavy Rough Firmness':'Heavy Firmness','Heavy Rough Roll':'Heavy Roll',
  'Bunker Texture':'Texture','Bunker Firmness':'Firmness','Bunker Roll':'Roll','Terrain Firmness':'Firmness',
  ...Object.fromEntries([1,2,3,4,5].map(i=>['Path Slot '+i,'Slot '+CIRC[i]])),'Bunker Mask':'Mask Fairways & Greens','Bunker High-Res Stamping':'High-Res Stamping','Bunker Base Depth':'Base Depth (in)','Bunker Lip Depth':'Lip Depth (in)','Bunker Lip Start':'Lip Start','Bunker Lip Steepness':'Lip Steepness','Bunker Default Pot':'Default Pot Bunker','Align E/W':'E/W (m)','Align N/S':'N/S (m)'};
 // THEMES: the 2K25 designer's Theme menu, in its order (owner's photo, Nov 2026).
@@ -336,7 +337,7 @@ const GCOL=[2,3,4,6,8,10,11,12,13,14,16,17,18,19,20,21,23,25,26,27,28,29,30,31,3
 // box stretched): Theme (with Backdrop), Fairway, Green, Tee, Terrain on the left; Rough, Bunker, Alignment on the right. On a PC the last panel of each column stretches so both columns end level (app.css .gc).
 // Dec 3 2026 (owner): Lighting and Conditions join the left column, Paths the right, kept level.
 const GS=[['Theme','th',/^(Theme|Backdrop)$/],['Fairway','fw',/^Fairway /],['Green','gr',/^Green /],['Rough','ro',/ Rough /],['Tee','tm',/^Tee /],['Bunker','bu',/^Bunker /],['Terrain','te',/^Terrain /],
- ['Lighting','li',/^Light (Time|Orientation)$/],['Paths','pa',/^Path Slot /],['Alignment','al',/^Align [EN]/]];
+ ['Lighting','li',/^Light (Time|Orientation|Inclination)$/],['Paths','pa',/^Path Slot /],['Alignment','al',/^Align [EN]/]];
 // boxes in the game menus' order (owner's screenshots, Dec 3 2026); other panels keep GL's order
 const GPO={fw:['Fairway Width','Fairway Texture','Fairway Mow Width','Fairway Mow Intensity','Fairway Firmness','Fairway Start','Fairway End','Fairway Edge'],
  gr:['Green Size','Green Slope','Green Texture','Green Mow Width','Green Mow Intensity','Green Firmness','Green Speed','Green Fringe Width','Green Bunkers','Green Flag'],
@@ -351,8 +352,11 @@ const gstore={get(){try{return JSON.parse(localStorage.getItem('okw-game')||'{}'
 // ('okw-game', so the GitHub sync carries it to his other devices) as Align E/W, Align N/S and these details (ALX).
 // A published check as new or newer wins, and the browser copy is dropped (alprune()).
 const ALX=['Align Checked','Align Bunkers','Align File'],ALL=['Align E/W','Align N/S',...ALX];
-// Tee Shape: only for fantasy courses (owner, Dec 3 2026: he always uses the rectangle), so always "n/a"
-const gbase=c=>{const g=c.gm||{},a=c.al;return Object.assign(Object.fromEntries(g.set||[]),{Theme:g.theme??'','Tee Shape':'n/a'},
+// Tee Shape: only for fantasy courses (owner, Dec 3 2026: he always uses the rectangle), so always "n/a". Same for the
+// generator sizes (owner, Dec 4 2026: Tee Box Size, Fairway/Rough Widths, Green Size only shape courses the game makes
+// for you; 0 in all his files): n/a unless the file or his sheet has a value (kept for the odd course and fantasy use)
+const GNA=['Tee Shape',...GSIZE.map(x=>x[0])];
+const gbase=c=>{const g=c.gm||{},a=c.al,s=Object.fromEntries(g.set||[]);return Object.assign(s,{Theme:g.theme??''},Object.fromEntries(GNA.filter(k=>k=='Tee Shape'||!(+s[k]>0)).map(k=>[k,'n/a'])),
  a?{'Align E/W':(+a.e||0).toFixed(1),'Align N/S':(+a.n||0).toFixed(1),'Align Checked':a.made||'','Align Bunkers':a.m!=null?String(a.m):'','Align File':a.osm||''}:{})};
 const fday=s=>{if(!s)return'';const d=new Date(String(s).replace(' ','T'));return isNaN(d)?String(s):d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};
 // One CSV laid out like Details 25: list holds [course name, value getter] pairs. Columns AH-AK: alignment E/W, N/S, the
@@ -395,13 +399,14 @@ function fileout(name,text,type){const a=document.createElement('a');a.href=URL.
 function game(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{},val=k=>String(k in mine?mine[k]:base[k]??'');
  const pub={you:'Published by Oklahoma Course Workshop',others:'Published by another designer'}[g.pub]||'Not published yet';
  const lab=glab;
- const field=k=>{const id='g-'+k.replace(/ /g,'-').toLowerCase();return `<div><label for="${id}">${esc(lab(k))}</label>${k=='Tee Shape'?`<output id="${id}">n/a</output>`:k=='Theme'?`<select id="${id}" data-k="Theme"><option value="">Not set</option>${(!val(k)||THEMES.includes(val(k))?THEMES:[val(k),...THEMES]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
+ const field=k=>{const id='g-'+k.replace(/ /g,'-').toLowerCase();return `<div><label for="${id}">${esc(lab(k))}</label>${GNA.includes(k)&&(k=='Tee Shape'||!(+val(k)>0))?`<output id="${id}">n/a</output>`:k=='Theme'?`<select id="${id}" data-k="Theme"><option value="">Not set</option>${(!val(k)||THEMES.includes(val(k))?THEMES:[val(k),...THEMES]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
   :GOPT[k]?`${TSETS.includes(k)?`<i class="tsw" style="background:${GTCOL[val(k)]||'transparent'}" aria-hidden="true"></i>`:''}<select id="${id}" data-k="${esc(k)}"><option value="">Not set</option>${(!val(k)||GOPT[k].includes(val(k))?GOPT[k]:[val(k),...GOPT[k]]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
   :/Depth$/.test(k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="${esc(val(k))}">`
   :/^Align /.test(k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="-50" max="50" step="0.1" value="${esc(val(k))}">`
   :/^(Light Time|Path Slot |Green Speed$|Tee (Shape|Color)$)/.test(k)?`<input id="${id}" data-k="${esc(k)}" type="text" value="${esc(val(k))}">`
   :GSIZE.some(x=>x[0]==k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="${esc(val(k))}">`
-  :k=='Light Orientation'?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="numeric" min="0" max="359" step="1" value="${esc(val(k))}">`
+  :k=='Light Orientation'?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="-360" max="360" step="0.1" value="${esc(val(k))}">`
+  :k=='Light Inclination'?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="90" step="0.1" value="${esc(val(k))}">`
   :`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="numeric" min="${k=='Backdrop'?1:0}" max="${k=='Backdrop'?6:100}" step="1" value="${esc(val(k))}">`}</div>`};
  // Alignment adds the bunker check's date and bunker count, what to do with the numbers, and (PC) Read bunker check and
  // the HD Courses folder link (alwire())
@@ -411,8 +416,10 @@ function game(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{},val=k
  // Paths: the five slots' textures, then a small table of what each kind of path uses (width and edge in yards)
  const sl=(k,edge)=>`<select data-k="${esc(k)}" aria-label="${esc(k.replace(/^Path /,''))}"><option value=""></option>${[1,2,3,4,5].map(i=>`<option value="${i}"${val(k)==i?' selected':''}>${CIRC[i]}</option>`).join('')}${edge?`<option value="None"${val(k)=='None'?' selected':''}>—</option>`:''}</select>`;
  const yd=k=>`<input data-k="${esc(k)}" aria-label="${esc(k.replace(/^Path /,''))} (yd)" type="number" inputmode="decimal" min="0" max="50" step="0.1" value="${esc(val(k))}">`;
- const ptab=k=>k!='pa'?'':`<table class="pt"><thead><tr><th></th><th>Width</th><th>Edge</th><th>Slot</th><th>Edge</th></tr></thead><tbody>${PKINDS.map(([n,s])=>`<tr data-p="${n}"><th scope="row">${s}</th><td>${yd(`Path ${n} Width`)}</td><td>${yd(`Path ${n} Edge`)}</td><td>${sl(`Path ${n} Slot`)}</td><td>${sl(`Path ${n} Edge Slot`,1)}</td></tr>`).join('')}</tbody></table>
-  <p class="pchk" id="pchk" role="status"></p><p class="pnote">Widths in yards. ① sits on top of everything, ⑤ under everything, so an edge goes in a lower slot than its path.</p>`;
+ // Lighting (owner, Dec 4 2026): he works greens with the time dark and has nearly published dark courses, so anything
+ // but 12:00 PM gets a red line (pcheck); Build Kit\Publish Check.bat sets it back to exactly 12:00
+ const ptab=k=>k=='li'?'<p class="pchk" id="lchk" role="status"></p>':k!='pa'?'':`<table class="pt"><thead><tr><th></th><th>Width</th><th>Edge</th><th>Slot</th><th>Edge</th></tr></thead><tbody>${PKINDS.map(([n,s])=>`<tr data-p="${n}"><th scope="row">${s}</th><td>${yd(`Path ${n} Width`)}</td><td>${yd(`Path ${n} Edge`)}</td><td>${sl(`Path ${n} Slot`)}</td><td>${sl(`Path ${n} Edge Slot`,1)}</td></tr>`).join('')}</tbody></table>
+  <p class="pchk" id="pchk" role="status"></p><p class="pnote">Widths in yards. Named by size, whatever the slot: lines 10 yd and wider are streets, 4 to 10 roads, 2.5 to 4 cart paths, narrower sidewalks; filled areas are parking. Standard: sidewalk 2.0 / 2.5, cart path 3.0 / 3.3, road 5.0 / 5.5, parking 2.0 / 2.5. Each row shows the most used setting. ① sits on top of everything, ⑤ under everything, so an edge goes in a lower slot than its path.</p>`;
  const panel=s=>`<section class="gp ${s[1]}"><h3>${s[0]}</h3>${gfields(s).map(field).join('')}${ptab(s[1])}${alx(s[1])}</section>`;
  const col=ks=>GS.filter(s=>ks.includes(s[1])).map(panel).join('');
  // his build from above, turned to match the real course, with a switch to the USGS aerial of the same ground
@@ -590,7 +597,9 @@ function courseSettings(j){const v={},unk={},n=x=>typeof x=='number'?x:null,r1=x
  // Dec 3 2026 (owner): tee marker width, lighting, conditions, paths. Same as import_game_settings.file_extras().
  const tw=n(j.teeMarkerWidth);if(tw!=null){const w=[[3.048,'Very Narrow'],[3.9624,'Narrow'],[4.572,'Standard'],[6.096,'Wide']].sort((a,b)=>Math.abs(a[0]-tw)-Math.abs(b[0]-tw))[0];if(Math.abs(w[0]-tw)<0.05)v['Tee Marker Width']=w[1]}
  const td=n(j.timeOfDay);if(td!=null&&td>=0&&td<=1){const mins=Math.round(td*1440)%1440,h=Math.floor(mins/60);v['Light Time']=`${h%12||12}:${String(mins%60).padStart(2,'0')} ${h<12?'AM':'PM'}`}
- if(n(j.sunOrientation)!=null)v['Light Orientation']=String(((Math.round(j.sunOrientation)%360)+360)%360);
+ // shown as the game's menu shows them (owner, Dec 4 2026: -180.0, not 180): sign kept, one decimal
+ if(n(j.sunOrientation)!=null)v['Light Orientation']=j.sunOrientation.toFixed(1);
+ if(n(j.sunInclination)!=null)v['Light Inclination']=j.sunInclination.toFixed(1);
  GCOND.forEach(([lab,k])=>{const x=n(j[k]);if(x!=null)v[lab]=x<0?'50':String(Math.round(x*100))});
  // Scales from two courses (owner's menus, Dec 3 2026: Trosper GC HD and Brush Test): Fairway Firmness when the fairway's
  // own is unset = the info part's terrainFirmness (0.5 = 50, 0.75 = 75); Start = fairwayStart / 2.5 (75 = 30, 150 = 60);
@@ -603,21 +612,31 @@ function courseSettings(j){const v={},unk={},n=x=>typeof x=='number'?x:null,r1=x
  if(n(j.greenNoise?.scale)!=null)v['Green Slope']=String(Math.round(j.greenNoise.scale/0.004518));
  if(n(j.greenFringeRadius)!=null&&j.greenFringeRadius>=0)v['Green Fringe Width']=String(Math.round(250*j.greenFringeRadius-125));
  if(n(j.greenSpeed)!=null&&j.greenSpeed>=0)v['Green Speed']=(3+7.47*j.greenSpeed).toFixed(1);
- GSIZE.forEach(([lab,k])=>{const x=n(j[k]);if(x!=null)v[lab]=(x/0.9144).toFixed(1)});
+ GSIZE.forEach(([lab,k])=>{const x=n(j[k]);if(x>0)v[lab]=(x/0.9144).toFixed(1)});  // generator sizes: only when set, else n/a (gbase)
  if(n(j.fairwayEnd)!=null)v['Fairway End']=String(Math.round(j.fairwayEnd));if(n(j.hazardGreenCount)!=null)v['Green Bunkers']=String(Math.round(j.hazardGreenCount));
  if(j.teeTexture===0)v['Tee Texture']='0';{const names=Object.keys(GTCOL),n=Math.max(0,...(j.holes3||[]).map(h=>(h.tees||[]).length));(j.teeColours||[]).slice(0,n).forEach((x,i)=>{if(names[x])v[TSETS[i]]=names[x]})}
  const s2=j.surfaces2||[];for(let i=1;i<=5;i++)if(i<s2.length)v['Path Slot '+i]=s2[i].name||'Theme';
  const SL={7:1,8:2,10:3,12:4,13:5},yd=m=>(m/0.9144).toFixed(1),r3=x=>Math.round((x||0)*1000)/1000;
- [['Road',0,7],['Parking Lot',3,7],['Cart Path',0,8],['Walking Path',0,12]].forEach(([nm,st,sf])=>{const cnt=new Map();
-  for(const s of j.surfaceSplines2||[])if(s.surface==sf&&s.state==st&&(s.width||0)>0.05){const key=[r3(s.width),r3(s.secondaryWidth),s.secondarySurface].join('|');cnt.set(key,(cnt.get(key)||0)+1)}
-  if(!cnt.size)return;const [w,sw,ss]=[...cnt].sort((a,b)=>b[1]-a[1])[0][0].split('|').map(Number);
+ // Named by size and form, whatever the slot (owner, Dec 4 2026: the game only has path shapes on slots 1-5; "road" and
+ // "parking lot" are our names): filled areas = Parking; open lines (owner's standard, Dec 4 2026) 10 yd and wider =
+ // Street, 4-10 = Road, 2.5-4 = Cart path, under 2.5 = Sidewalk; the slot never decides it. Slot 3 (mulch, pond outlines) left out. Each row = the setting most shapes use; filled areas under
+ // 100 m2 (turnarounds) don't count as parking, nor lines under 20 m (scraps). Same as import_game_settings.file_extras().
+ const pts=s=>(s.waypoints||[]).map(q=>q.waypoint||q).filter(q=>q&&q.x!=null);
+ const area=s=>{const p=pts(s);let t=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];t+=a.x*b.z-b.x*a.z}return Math.abs(t)/2};
+ const len=s=>{const p=pts(s);let t=0;for(let i=1;i<p.length;i++)t+=Math.hypot(p[i].x-p[i-1].x,p[i].z-p[i-1].z);return t};
+ const kind=s=>{const w=(s.width||0)/0.9144;if(w<=0.05/0.9144||s.surface==10||!SL[s.surface])return null;if(s.state==3)return area(s)>=100?'Parking Lot':null;if(s.state!=0||len(s)<20)return null;const r=Math.round(w*10)/10;return r>=10?'Street':r>=4?'Road':r>=2.5?'Cart Path':'Sidewalk'};
+ const grp={};for(const s of j.surfaceSplines2||[]){const nm=kind(s);if(!nm)continue;const q=m=>Math.round((m||0)/0.9144*10)/10*0.9144,key=[q(s.width),q(s.secondaryWidth),s.secondarySurface,s.surface].join('|');(grp[nm]=grp[nm]||new Map()).set(key,((grp[nm].get(key))||0)+1)}
+ ['Street','Road','Parking Lot','Cart Path','Sidewalk'].forEach(nm=>{const cnt=grp[nm];
+  if(!cnt||!cnt.size)return;const [w,sw,ss,sf]=[...cnt].sort((a,b)=>b[1]-a[1])[0][0].split('|').map(Number);
   v[`Path ${nm} Width`]=yd(w);v[`Path ${nm} Slot`]=String(SL[sf]);
   if(SL[ss]&&sw>0){v[`Path ${nm} Edge`]=yd(sw);v[`Path ${nm} Edge Slot`]=String(SL[ss])}else v[`Path ${nm} Edge Slot`]='None'});
  return {v,unk}}
 // Is this .course file name this course's? Same names as the bunker check (c.alk), the name before ".course" with any
-// "(...)" or trailing number/REDO dropped.
+// "(...)" or trailing number/REDO dropped. Since Dec 4 2026 (owner: "Oak Tree CC East paths level" was missed) also any
+// name that STARTS with the course's name, word by word ("<course> paths level", "<course> test"); the list shows them all.
 function courseMatch(c,fname){const k=c.alk||{n:[alnorm(c.n)]},base=fname.replace(/\.course$/i,''),tail=/(\s+(\d+|redo|-?23|\d*hd))+$/i,plain=base.replace(/^\d+\s+/,'').replace(tail,'').replace(/\s*\([^)]*\)\s*$/,'').replace(tail,'');
- return [base,plain].some(x=>k.n.includes(alnorm(x)))}
+ if([base,plain].some(x=>k.n.includes(alnorm(x))))return true;const w=alnorm(base.replace(/^\d+\s+/,''));
+ return k.n.some(n=>n&&w.startsWith(n+' '))}
 // The owner's three folders (Dec 3 2026), same as import_game_settings.course_files(): with his Courses folder linked,
 // its own files (working copies), Published (not its "23" folder) and _00New Converted with its letter folders; with
 // _00New Converted itself linked (the older link), everything in it. Returns [{h, where}] (where = the folder's name).
@@ -665,7 +684,9 @@ function bigpic(src,alt){let v=$('bpz');
  v.hidden=false;document.body.classList.add('bpzon');history.pushState({bpz:1},'');v.querySelector('.bpzx').focus()}
 function gwire(c){alprune(c);const base=gbase(c),box=$('vg');
  // the slot order rule: an edge (secondary) surface must be in a lower slot (higher number) than its path
- function pcheck(){const o=$('pchk');if(!o)return;const bad=[];
+ function pcheck(){const l=$('lchk'),t=box.querySelector('[data-k="Light Time"]');
+  if(l)l.textContent=t&&t.value.trim()&&t.value.trim().toUpperCase()!='12:00 PM'?`✗ Not 12:00 PM: set Time of Day to 12:00 before publishing (Publish Check)`:'';
+  const o=$('pchk');if(!o)return;const bad=[];
   box.querySelectorAll('tr[data-p]').forEach(tr=>{const n=tr.dataset.p,s=+box.querySelector(`[data-k="Path ${n} Slot"]`).value,e=+box.querySelector(`[data-k="Path ${n} Edge Slot"]`).value,x=s&&e&&e<s;
    tr.classList.toggle('bad',!!x);if(x)bad.push(`${PKINDS.find(p=>p[0]==n)[1]}: edge ${CIRC[e]} is above its path ${CIRC[s]}`)});
   o.textContent=bad.length?'✗ '+bad.join(' · '):''}
