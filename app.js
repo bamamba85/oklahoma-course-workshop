@@ -298,28 +298,66 @@ function scorecard(c){if(!c.holes.length)return `<p>No hole-by-hole card has bee
 // Green Flag (column N) and Tee Marker (column X) added Nov 25 2026 (owner): numbers from "2K25 Flag and Tee Marker Numbers.pdf".
 // Bunker designer settings (owner, Nov 30 2026): columns Z-AF (Y is a spacer), filled from his published builds. Depths in inches like the
 // game; Mask, High-Res and Default Pot are pick lists (GOPT).
+// The game's own menus (owner's screenshots of Trosper GC HD, Dec 3 2026): every setting, in each menu's order and words.
+// Firmness and Roll ("speed" in the file): file value x100, -1 (never set) shows 50. Terrain Firmness: course-wide.
+// (Fairway Roll left out, owner Dec 3 2026: "don't think it does anything"; the file didn't keep his 75 either)
+const GCOND=[['Fairway Firmness','fairwayFirmness'],['Green Firmness','greenFirmness'],
+ ['Light Rough Firmness','roughFirmness'],['Light Rough Roll','roughSpeed'],['Heavy Rough Firmness','heavyRoughFirmness'],['Heavy Rough Roll','heavyRoughSpeed'],
+ ['Bunker Firmness','bunkerFirmness'],['Bunker Roll','bunkerSpeed'],['Terrain Firmness','terrainFirmness']];
+// widths and sizes: the file's radius in metres, shown in yards like the menus
+const GSIZE=[['Tee Box Size','teeRadius'],['Fairway Width','fairwayRadius'],['Light Rough Width','roughRadius'],['Heavy Rough Width','heavyRoughRadius'],['Green Size','greenRadius']];
+// Start, Edge, Slope, Fringe, Green Speed: read with scales from two courses (courseSettings()); Shape not decoded
+const TSETS=[1,2,3,4,5].map(i=>'Tee Set '+i);  // the game's tee sets 1-5, each with a Tee Color (GTCOL)
+const GTYPE=['Fairway Start','Fairway Edge','Green Slope','Green Speed','Green Fringe Width','Tee Shape'];
 const GL=['Fairway Texture','Fairway Mow Width','Fairway Mow Intensity','Light Rough Texture','Heavy Rough Texture','Green Texture','Green Mow Width','Green Mow Intensity','Green Flag','Bunker Texture','Terrain Water','Terrain Hills','Terrain Trees','Terrain Plants','Terrain Grass','Terrain Rocks','Tee Marker',
- 'Bunker Mask','Bunker High-Res Stamping','Bunker Base Depth','Bunker Lip Depth','Bunker Lip Start','Bunker Lip Steepness','Bunker Default Pot','Backdrop','Align E/W','Align N/S'];
+ 'Bunker Mask','Bunker High-Res Stamping','Bunker Base Depth','Bunker Lip Depth','Bunker Lip Start','Bunker Lip Steepness','Bunker Default Pot','Backdrop','Align E/W','Align N/S',
+ // read from his .course files only (owner, Dec 3 2026; import_game_settings.file_extras, courseSettings()): CSV columns AL-BM
+ 'Tee Marker Width','Light Time','Light Orientation',...GCOND.map(x=>x[0]),...GSIZE.map(x=>x[0]),'Fairway End','Green Bunkers','Tee Texture',...GTYPE,...TSETS,
+ ...[1,2,3,4,5].map(i=>'Path Slot '+i),...['Road','Parking Lot','Cart Path','Walking Path'].flatMap(k=>['Width','Edge','Slot','Edge Slot'].map(p=>`Path ${k} ${p}`))];
+// Paths (owner, Dec 3 2026): the game's five path slots (① on top of everything, ⑤ under everything) and which slot each
+// kind of path uses, with its edge (secondary) surface; an edge must sit in a lower slot than its path (pcheck()).
+const PKINDS=[['Road','Road'],['Parking Lot','Parking'],['Cart Path','Cart path'],['Walking Path','Walking']],CIRC=['','①','②','③','④','⑤'];
 // Backdrop (owner, Nov 30 2026): the game's Backdrop menu is 6 pictures with no names, so it's the picture's place, 1-6.
-const GOPT={'Bunker Mask':['Off','Brush Only','Spline Only','Brush & Spline'],'Bunker High-Res Stamping':['On','Off'],'Bunker Default Pot':['On','Off']};
-const GLAB={'Bunker Mask':'Mask Fairways & Greens','Bunker High-Res Stamping':'High-Res Stamping','Bunker Base Depth':'Base Depth (in)','Bunker Lip Depth':'Lip Depth (in)','Bunker Lip Start':'Lip Start','Bunker Lip Steepness':'Lip Steepness','Bunker Default Pot':'Default Pot Bunker','Align E/W':'E/W (m)','Align N/S':'N/S (m)'};
+// Mask: "Both" is the game's word (owner's screenshot, Dec 3 2026; was "Brush & Spline")
+// Tee Color (owner's picker screenshots, Dec 3 2026): each tee set (1-5) picks one of 6 colours, stored in the file's
+// teeColours in the picker's order (0 Green, 1 Black, 2 Blue, 3 White, 4 Red, 5 Gold); Trosper = Red, Green, White, Blue
+const GTCOL={Green:'#1F5C46',Black:'#2B2B2B',Blue:'#1736A8',White:'#DDDFE0',Red:'#A3142B',Gold:'#C2A93A'};
+const GOPT={...Object.fromEntries(TSETS.map(k=>[k,Object.keys(GTCOL)])),'Bunker Mask':['Off','Brush Only','Spline Only','Both'],'Bunker High-Res Stamping':['On','Off'],'Bunker Default Pot':['On','Off'],'Tee Marker Width':['Very Narrow','Narrow','Standard','Wide']};
+const GLAB={'Tee Marker Width':'Marker Width','Tee Marker':'Markers','Tee Box Size':'Box Size (yd)','Tee Shape':'Shape','Tee Texture':'Texture',...Object.fromEntries(TSETS.map(k=>[k,k])),'Light Time':'Time of Day','Light Orientation':'Orientation',
+ 'Fairway Width':'Width (yd)','Fairway Texture':'Texture','Fairway Firmness':'Firmness','Fairway Roll':'Roll','Fairway Start':'Start','Fairway End':'End','Fairway Edge':'Edge',
+ 'Green Size':'Size (yd)','Green Slope':'Slope','Green Texture':'Texture','Green Firmness':'Firmness','Green Speed':'Speed (stimp)','Green Fringe Width':'Fringe Width','Green Flag':'Flag Texture',
+ 'Light Rough Width':'Light Width (yd)','Light Rough Texture':'Light Texture','Light Rough Firmness':'Light Firmness','Light Rough Roll':'Light Roll',
+ 'Heavy Rough Width':'Heavy Width (yd)','Heavy Rough Texture':'Heavy Texture','Heavy Rough Firmness':'Heavy Firmness','Heavy Rough Roll':'Heavy Roll',
+ 'Bunker Texture':'Texture','Bunker Firmness':'Firmness','Bunker Roll':'Roll','Terrain Firmness':'Firmness',
+ ...Object.fromEntries([1,2,3,4,5].map(i=>['Path Slot '+i,'Slot '+CIRC[i]])),'Bunker Mask':'Mask Fairways & Greens','Bunker High-Res Stamping':'High-Res Stamping','Bunker Base Depth':'Base Depth (in)','Bunker Lip Depth':'Lip Depth (in)','Bunker Lip Start':'Lip Start','Bunker Lip Steepness':'Lip Steepness','Bunker Default Pot':'Default Pot Bunker','Align E/W':'E/W (m)','Align N/S':'N/S (m)'};
 // THEMES: the 2K25 designer's Theme menu, in its order (owner's photo, Nov 2026).
-const GCOL=[2,3,4,6,8,10,11,12,13,14,16,17,18,19,20,21,23,25,26,27,28,29,30,31,32,33,34],THEMES=['Desert','Boreal','Tropical','Countryside','Harvest','Winter','Delta','Rustic','Swiss','Steppe','Autumn','Highlands','Temperate','Fjordlands'];
+const GCOL=[2,3,4,6,8,10,11,12,13,14,16,17,18,19,20,21,23,25,26,27,28,29,30,31,32,33,34,...Array.from({length:GL.length-27},(_,i)=>37+i)],THEMES=['Desert','Boreal','Tropical','Countryside','Harvest','Winter','Delta','Rustic','Swiss','Steppe','Autumn','Highlands','Temperate','Fjordlands'];
 // Panels in page order (owner, Nov 30 2026; rebalanced Dec 1 2026 after Alignment made the right side long and the Tee
 // box stretched): Theme (with Backdrop), Fairway, Green, Tee, Terrain on the left; Rough, Bunker, Alignment on the right. On a PC the last panel of each column stretches so both columns end level (app.css .gc).
-const GS=[['Theme','th',/^(Theme|Backdrop)$/],['Fairway','fw',/^Fairway /],['Green','gr',/^Green /],['Rough','ro',/ Rough /],['Tee','tm',/^Tee /],['Bunker','bu',/^Bunker /],['Terrain','te',/^Terrain /],['Alignment','al',/^Align [EN]/]];
+// Dec 3 2026 (owner): Lighting and Conditions join the left column, Paths the right, kept level.
+const GS=[['Theme','th',/^(Theme|Backdrop)$/],['Fairway','fw',/^Fairway /],['Green','gr',/^Green /],['Rough','ro',/ Rough /],['Tee','tm',/^Tee /],['Bunker','bu',/^Bunker /],['Terrain','te',/^Terrain /],
+ ['Lighting','li',/^Light (Time|Orientation)$/],['Paths','pa',/^Path Slot /],['Alignment','al',/^Align [EN]/]];
+// boxes in the game menus' order (owner's screenshots, Dec 3 2026); other panels keep GL's order
+const GPO={fw:['Fairway Width','Fairway Texture','Fairway Mow Width','Fairway Mow Intensity','Fairway Firmness','Fairway Start','Fairway End','Fairway Edge'],
+ gr:['Green Size','Green Slope','Green Texture','Green Mow Width','Green Mow Intensity','Green Firmness','Green Speed','Green Fringe Width','Green Bunkers','Green Flag'],
+ ro:['Light Rough Width','Light Rough Texture','Light Rough Firmness','Light Rough Roll','Heavy Rough Width','Heavy Rough Texture','Heavy Rough Firmness','Heavy Rough Roll'],
+ bu:['Bunker Texture','Bunker Firmness','Bunker Roll','Bunker Mask','Bunker High-Res Stamping','Bunker Base Depth','Bunker Lip Depth','Bunker Lip Start','Bunker Lip Steepness','Bunker Default Pot'],
+ tm:['Tee Box Size','Tee Shape','Tee Texture','Tee Marker Width','Tee Marker',...TSETS]};
+const gfields=([,k,re])=>GPO[k]||['Theme',...GL].filter(l=>re.test(l));
+const glab=l=>GLAB[l]||l.replace(/^(Fairway|Green) Mow/,'Mow').replace('Terrain Water','Water Level').replace(/^(Terrain|Green|Tee) (?!Texture)/,'');
 const gstore={get(){try{return JSON.parse(localStorage.getItem('okw-game')||'{}')}catch{return {}}},set(v){try{localStorage.setItem('okw-game',JSON.stringify(v))}catch{}}};
 // TGC alignment (owner, Dec 1 2026: "recorded in the page when I run bunker check", no rebuild or publish): the published
 // offset (c.al, alignment.py) is the base; a newer bunker check read in his browser is saved with his Game tab values
 // ('okw-game', so the GitHub sync carries it to his other devices) as Align E/W, Align N/S and these details (ALX).
 // A published check as new or newer wins, and the browser copy is dropped (alprune()).
 const ALX=['Align Checked','Align Bunkers','Align File'],ALL=['Align E/W','Align N/S',...ALX];
-const gbase=c=>{const g=c.gm||{},a=c.al;return Object.assign(Object.fromEntries(g.set||[]),{Theme:g.theme??''},
+// Tee Shape: only for fantasy courses (owner, Dec 3 2026: he always uses the rectangle), so always "n/a"
+const gbase=c=>{const g=c.gm||{},a=c.al;return Object.assign(Object.fromEntries(g.set||[]),{Theme:g.theme??'','Tee Shape':'n/a'},
  a?{'Align E/W':(+a.e||0).toFixed(1),'Align N/S':(+a.n||0).toFixed(1),'Align Checked':a.made||'','Align Bunkers':a.m!=null?String(a.m):'','Align File':a.osm||''}:{})};
 const fday=s=>{if(!s)return'';const d=new Date(String(s).replace(' ','T'));return isNaN(d)?String(s):d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};
 // One CSV laid out like Details 25: list holds [course name, value getter] pairs. Columns AH-AK: alignment E/W, N/S, the
 // bunker check's date and bunker count (not in his workbook).
-function gcsv(list){const q=x=>/[",\r\n]/.test(x)?`"${x.replace(/"/g,'""')}"`:x,row=(n,v,h)=>{const r=Array(37).fill('');r[0]=n;GL.forEach((k,i)=>r[GCOL[i]]=v(k));r[22]=v('Theme');r[35]=h?'Align Checked':fday(v('Align Checked'));r[36]=v('Align Bunkers');return r};
+function gcsv(list){const q=x=>/[",\r\n]/.test(x)?`"${x.replace(/"/g,'""')}"`:x,row=(n,v,h)=>{const r=Array(Math.max(...GCOL)+1).fill('');r[0]=n;GL.forEach((k,i)=>r[GCOL[i]]=v(k));r[22]=v('Theme');r[35]=h?'Align Checked':fday(v('Align Checked'));r[36]=v('Align Bunkers');return r};
  return [row('Course Name',k=>k.replace('Terrain Water','Terrain Water Level'),1),...list.map(([n,v])=>row(n,v))].map(r=>r.map(x=>q(String(x??''))).join(',')).join('\r\n')+'\r\n'}
 // OpenStreetMap check. c.ob is the course's map area [south,west,north,east]; c.osm is what the last
 // update_hole_map.py pull used: {at: OpenStreetMap data time, h: [[way id, version, hole number], ...]}.
@@ -356,18 +394,26 @@ async function osmCheck(c){const st=$('osmst'),b=$('osmck'),day=t=>new Date(t).t
 function fileout(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function game(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{},val=k=>String(k in mine?mine[k]:base[k]??'');
  const pub={you:'Published by Oklahoma Course Workshop',others:'Published by another designer'}[g.pub]||'Not published yet';
- const lab=l=>GLAB[l]||l.replace(/^(Fairway|Green) Mow/,'Mow').replace('Terrain Water','Water Level').replace(/^(Terrain|Green|Tee) (?!Texture)/,'');
- const field=k=>{const id='g-'+k.replace(/ /g,'-').toLowerCase();return `<div><label for="${id}">${esc(lab(k))}</label>${k=='Theme'?`<select id="${id}" data-k="Theme"><option value="">Not set</option>${(!val(k)||THEMES.includes(val(k))?THEMES:[val(k),...THEMES]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
-  :GOPT[k]?`<select id="${id}" data-k="${esc(k)}"><option value="">Not set</option>${(!val(k)||GOPT[k].includes(val(k))?GOPT[k]:[val(k),...GOPT[k]]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
+ const lab=glab;
+ const field=k=>{const id='g-'+k.replace(/ /g,'-').toLowerCase();return `<div><label for="${id}">${esc(lab(k))}</label>${k=='Tee Shape'?`<output id="${id}">n/a</output>`:k=='Theme'?`<select id="${id}" data-k="Theme"><option value="">Not set</option>${(!val(k)||THEMES.includes(val(k))?THEMES:[val(k),...THEMES]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
+  :GOPT[k]?`${TSETS.includes(k)?`<i class="tsw" style="background:${GTCOL[val(k)]||'transparent'}" aria-hidden="true"></i>`:''}<select id="${id}" data-k="${esc(k)}"><option value="">Not set</option>${(!val(k)||GOPT[k].includes(val(k))?GOPT[k]:[val(k),...GOPT[k]]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
   :/Depth$/.test(k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="${esc(val(k))}">`
   :/^Align /.test(k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="-50" max="50" step="0.1" value="${esc(val(k))}">`
+  :/^(Light Time|Path Slot |Green Speed$|Tee (Shape|Color)$)/.test(k)?`<input id="${id}" data-k="${esc(k)}" type="text" value="${esc(val(k))}">`
+  :GSIZE.some(x=>x[0]==k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="${esc(val(k))}">`
+  :k=='Light Orientation'?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="numeric" min="0" max="359" step="1" value="${esc(val(k))}">`
   :`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="numeric" min="${k=='Backdrop'?1:0}" max="${k=='Backdrop'?6:100}" step="1" value="${esc(val(k))}">`}</div>`};
  // Alignment adds the bunker check's date and bunker count, what to do with the numbers, and (PC) Read bunker check and
  // the HD Courses folder link (alwire())
  const PC=!matchMedia('(hover:none)').matches,canDir=PC&&!window.OKW_PREVIEW&&'showDirectoryPicker' in window;
  const alx=k=>k!='al'?'':`<div><label for="g-al-ck">Checked</label><output id="g-al-ck"></output></div><div><label for="g-al-bk">Bunkers</label><output id="g-al-bk"></output></div>
   <p class="alnote" id="alnote"></p>${PC&&!window.OKW_PREVIEW?`<p class="albtn"><button type="button" class="btn sm" id="alread">Read bunker check</button>${canDir?'<button type="button" class="btn sm" id="aldir"></button>':''}</p><p class="alst" id="alst" role="status"></p>`:''}`;
- const panel=([t,k,re])=>`<section class="gp ${k}"><h3>${t}</h3>${['Theme',...GL].filter(l=>re.test(l)).map(field).join('')}${alx(k)}</section>`;
+ // Paths: the five slots' textures, then a small table of what each kind of path uses (width and edge in yards)
+ const sl=(k,edge)=>`<select data-k="${esc(k)}" aria-label="${esc(k.replace(/^Path /,''))}"><option value=""></option>${[1,2,3,4,5].map(i=>`<option value="${i}"${val(k)==i?' selected':''}>${CIRC[i]}</option>`).join('')}${edge?`<option value="None"${val(k)=='None'?' selected':''}>—</option>`:''}</select>`;
+ const yd=k=>`<input data-k="${esc(k)}" aria-label="${esc(k.replace(/^Path /,''))} (yd)" type="number" inputmode="decimal" min="0" max="50" step="0.1" value="${esc(val(k))}">`;
+ const ptab=k=>k!='pa'?'':`<table class="pt"><thead><tr><th></th><th>Width</th><th>Edge</th><th>Slot</th><th>Edge</th></tr></thead><tbody>${PKINDS.map(([n,s])=>`<tr data-p="${n}"><th scope="row">${s}</th><td>${yd(`Path ${n} Width`)}</td><td>${yd(`Path ${n} Edge`)}</td><td>${sl(`Path ${n} Slot`)}</td><td>${sl(`Path ${n} Edge Slot`,1)}</td></tr>`).join('')}</tbody></table>
+  <p class="pchk" id="pchk" role="status"></p><p class="pnote">Widths in yards. ① sits on top of everything, ⑤ under everything, so an edge goes in a lower slot than its path.</p>`;
+ const panel=s=>`<section class="gp ${s[1]}"><h3>${s[0]}</h3>${gfields(s).map(field).join('')}${ptab(s[1])}${alx(s[1])}</section>`;
  const col=ks=>GS.filter(s=>ks.includes(s[1])).map(panel).join('');
  // his build from above, turned to match the real course, with a switch to the USGS aerial of the same ground
  // (build_pictures.py, owner Nov 19 2026); tapping the picture opens it full size
@@ -378,13 +424,13 @@ function game(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{},val=k
  return `<div class="gh"><h2>PGA Tour 2K25</h2><span>${pub}</span></div>${fig}
  <div class="gt"><button type="button" class="btn" id="gdl">Download Game Setting (CSV)</button>${PC&&!window.OKW_PREVIEW&&'DecompressionStream' in window?`<button type="button" class="btn" id="grc" title="Fill the boxes from this course's 2K25 file (.course)">Read course</button>${canDir?'<button type="button" class="btn" id="gcf"></button>':''}`:''}<button type="button" class="btn" id="grs" hidden>Undo my edits</button><span id="gst" role="status"></span></div>
  <div class="grq" id="grq" role="status" hidden></div>
- <div class="gc"><div>${col(['th','fw','gr','tm','te'])}</div><div>${col(['ro','bu','al'])}</div></div>
- <p class="gn">${g.from=='tool'?`These are the TGC tool's starting settings, read from your LIDAR Done file${g.file?` (${esc(g.file)})`:''}. Texture 0 means the theme's own texture. Change them as you build, then ask Claude to put your settings in Details 25.`:g.set&&g.set.length?'Settings from the 2K25 course designer. Textures are the slot numbers in each picker.':'No 2K25 settings recorded yet. Type yours in.'} Changes save in this browser only. The CSV row lines up with your Details 25 sheet, so it pastes straight in.</p>`}
+ <div class="gc"><div>${col(['th','fw','gr','tm','al'])}</div><div>${col(['ro','bu','te','li','pa'])}</div></div>
+ <p class="gn">${g.from=='tool'?`These are the TGC tool's starting settings, read from your LIDAR Done file${g.file?` (${esc(g.file)})`:''}. Texture 0 means the theme's own texture. Change them as you build, then ask Claude to put your settings in Details 25.`:g.set&&g.set.length?`Settings from the 2K25 course designer${g.src?`, read from ${esc(g.src[0])} (saved ${fday(String(g.src[1]).length==10?g.src[1]+' 12:00':g.src[1])}) and your workbook`:''}. Textures are the slot numbers in each picker.`:'No 2K25 settings recorded yet. Type yours in.'} Changes save in this browser only. The CSV row lines up with your Details 25 sheet, so it pastes straight in.</p>`}
 // The printed build sheet's 2K25 block (owner, Nov 8 2026): every game setting as plain text, values as the Game tab
 // shows them in this browser (✱ = changed here, not yet in the workbook); blank lines to write on when there's none.
-const GPRINT=[['Theme',[['','Theme'],['Backdrop','Backdrop']]],['Fairway',[['Texture','Fairway Texture'],['Mow width','Fairway Mow Width'],['Mow intensity','Fairway Mow Intensity']]],
- ['Green',[['Texture','Green Texture'],['Mow width','Green Mow Width'],['Mow intensity','Green Mow Intensity'],['Flag','Green Flag']]],['Rough',[['Light texture','Light Rough Texture'],['Heavy texture','Heavy Rough Texture']]],
- ['Bunker',[['Texture','Bunker Texture'],['Mask fairways & greens','Bunker Mask'],['High-res stamping','Bunker High-Res Stamping'],['Base depth (in)','Bunker Base Depth'],['Lip depth (in)','Bunker Lip Depth'],['Lip start','Bunker Lip Start'],['Lip steepness','Bunker Lip Steepness'],['Default pot bunker','Bunker Default Pot']]],['Tee',[['Marker','Tee Marker']]],['Terrain',[['Water level','Terrain Water'],['Hills','Terrain Hills'],['Trees','Terrain Trees'],['Plants','Terrain Plants'],['Grass','Terrain Grass'],['Rocks','Terrain Rocks']]],
+// Dec 3 2026: same boxes and order as the Game tab's panels (gfields), then path slots and paths.
+const GPRINT=[...GS.filter(s=>!['pa','al'].includes(s[1])).map(s=>[s[0],gfields(s).map(k=>[k=='Theme'?'':glab(k),k])]),
+ ['Slots',[1,2,3,4,5].map(i=>[CIRC[i],'Path Slot '+i])],['Paths',PKINDS.map(([k,s])=>[s,'='+k])],
  ['Alignment',[['E/W','Align E/W'],['N/S','Align N/S'],['checked','Align Checked']]]];
 // TGC Designer Tools hole name filter (owner, Nov 11 2026): only for courses with other courses' holes nearby
 // (osm_check.py -> data/tgc_filter.json -> c.tgc). The tool keeps holes whose OpenStreetMap `name` contains the
@@ -509,13 +555,15 @@ async function courseOpen(file){const gunzip=async buf=>new Uint8Array(await new
  const utxt=b=>new TextDecoder(b[1]===0||(b[0]===0xFF&&b[1]===0xFE)?'utf-16le':'utf-8').decode(b);
  const top=JSON.parse(utxt(await gunzip(await file.arrayBuffer())));
  if(!top.binaryData?.CourseDescription)throw 'not a 2K25 course file';
- return JSON.parse(utxt(await gunzip(Uint8Array.from(atob(top.binaryData.CourseDescription),ch=>ch.charCodeAt(0)))))}
+ const part=async k=>JSON.parse(utxt(await gunzip(Uint8Array.from(atob(top.binaryData[k]),ch=>ch.charCodeAt(0)))));
+ // the info part (CourseMetadata) rides along as _meta: it holds the Fairway Firmness the menu shows (terrainFirmness)
+ const cd=await part('CourseDescription');try{if(top.binaryData.CourseMetadata)cd._meta=await part('CourseMetadata')}catch{}return cd}
 // Read course (owner, Dec 2 2026): a .course file's designer settings as Game tab values. Same conversions as
 // Build Kit/import_game_settings.py from_build(more=True), checked against his 28 builds (193 of 201 matched).
 // Texture slots: the file names the texture ("Fairway19_TPC_Boston"), the picker numbers skip, so only textures seen in
 // his builds + workbook are known (CTEX); an unknown one is left for him to type and named in the box's tooltip.
 // No texture picked = 0 (the theme's own). Theme numbers known so far: 5 Boreal, 7 Countryside, 11 Rustic.
-const CTHEME={5:'Boreal',7:'Countryside',11:'Rustic'},CMOW={Rustic:[19,11],Boreal:[13,6],Countryside:[13,6]},CMASK={'true,false':'Brush Only','false,true':'Spline Only','true,true':'Brush & Spline','false,false':'Off'};
+const CTHEME={5:'Boreal',7:'Countryside',11:'Rustic'},CMOW={Rustic:[19,11],Boreal:[13,6],Countryside:[13,6]},CMASK={'true,false':'Brush Only','false,true':'Spline Only','true,true':'Both','false,false':'Off'};
 const CSURF={0:'Bunker Texture',6:'Green Texture',8:'Fairway Texture',9:'Light Rough Texture',10:'Heavy Rough Texture'};
 const CTEX={Sand02:0,Sand03:0,Sand04:3,Sand08:7,Sand49_RoyalPortrushGC:34,Green10:9,Green19_TPC_Boston:19,Green28_TPC_Sawgrass:27,Green31_Copperhead:30,
  Fairway05:5,Fairway06:0,Fairway10:9,Fairway19_TPC_Boston:19,Fairway28_TPC_Sawgrass:27,Fairway31_Copperhead:30,Fairway32_QuailHollow:31,Fairway35_BayHill:33,Fairway39_TopOfTheRock:37,Fairway47_TPC_ScottsdaleVS:45,
@@ -539,16 +587,53 @@ function courseSettings(j){const v={},unk={},n=x=>typeof x=='number'?x:null,r1=x
  if(typeof b.highResStamping=='boolean')v['Bunker High-Res Stamping']=b.highResStamping?'On':'Off';
  if(n(rb.baseDepth)!=null)v['Bunker Base Depth']=r1(rb.baseDepth*39.3700787);if(n(rb.lipDepth)!=null)v['Bunker Lip Depth']=r1(rb.lipDepth*39.3700787);
  if(n(rb.lipStart)!=null)v['Bunker Lip Start']=String(Math.round(rb.lipStart*100));if(n(rb.lipSteepness)!=null)v['Bunker Lip Steepness']=String(Math.round(rb.lipSteepness*100));
+ // Dec 3 2026 (owner): tee marker width, lighting, conditions, paths. Same as import_game_settings.file_extras().
+ const tw=n(j.teeMarkerWidth);if(tw!=null){const w=[[3.048,'Very Narrow'],[3.9624,'Narrow'],[4.572,'Standard'],[6.096,'Wide']].sort((a,b)=>Math.abs(a[0]-tw)-Math.abs(b[0]-tw))[0];if(Math.abs(w[0]-tw)<0.05)v['Tee Marker Width']=w[1]}
+ const td=n(j.timeOfDay);if(td!=null&&td>=0&&td<=1){const mins=Math.round(td*1440)%1440,h=Math.floor(mins/60);v['Light Time']=`${h%12||12}:${String(mins%60).padStart(2,'0')} ${h<12?'AM':'PM'}`}
+ if(n(j.sunOrientation)!=null)v['Light Orientation']=String(((Math.round(j.sunOrientation)%360)+360)%360);
+ GCOND.forEach(([lab,k])=>{const x=n(j[k]);if(x!=null)v[lab]=x<0?'50':String(Math.round(x*100))});
+ // Scales from two courses (owner's menus, Dec 3 2026: Trosper GC HD and Brush Test): Fairway Firmness when the fairway's
+ // own is unset = the info part's terrainFirmness (0.5 = 50, 0.75 = 75); Start = fairwayStart / 2.5 (75 = 30, 150 = 60);
+ // Edge = fairwayNoiseScale x 100 (0.8 = 80, 0.197 = 20); Slope = greenNoise.scale / 0.004518 (0.1545 = 34, 0.3614 = 80);
+ // Fringe = 250 x greenFringeRadius - 125 (0.6 = 25, 0.8 = 75; -1 left blank); Green Speed (stimp) = 3.0 + 7.47 x greenSpeed
+ // (0.536 = 7.0 Moderate, 1.5 = 14.2 Ultra Fast). Fairway Roll 75 wasn't found in the file: typed.
+ if(n(j.fairwayFirmness)!=null&&j.fairwayFirmness<0&&n(j._meta?.terrainFirmness)!=null)v['Fairway Firmness']=String(Math.round(j._meta.terrainFirmness*100));
+ if(n(j.fairwayStart)!=null)v['Fairway Start']=String(Math.round(j.fairwayStart/2.5));
+ if(n(j.fairwayNoiseScale)!=null)v['Fairway Edge']=String(Math.round(j.fairwayNoiseScale*100));
+ if(n(j.greenNoise?.scale)!=null)v['Green Slope']=String(Math.round(j.greenNoise.scale/0.004518));
+ if(n(j.greenFringeRadius)!=null&&j.greenFringeRadius>=0)v['Green Fringe Width']=String(Math.round(250*j.greenFringeRadius-125));
+ if(n(j.greenSpeed)!=null&&j.greenSpeed>=0)v['Green Speed']=(3+7.47*j.greenSpeed).toFixed(1);
+ GSIZE.forEach(([lab,k])=>{const x=n(j[k]);if(x!=null)v[lab]=(x/0.9144).toFixed(1)});
+ if(n(j.fairwayEnd)!=null)v['Fairway End']=String(Math.round(j.fairwayEnd));if(n(j.hazardGreenCount)!=null)v['Green Bunkers']=String(Math.round(j.hazardGreenCount));
+ if(j.teeTexture===0)v['Tee Texture']='0';{const names=Object.keys(GTCOL),n=Math.max(0,...(j.holes3||[]).map(h=>(h.tees||[]).length));(j.teeColours||[]).slice(0,n).forEach((x,i)=>{if(names[x])v[TSETS[i]]=names[x]})}
+ const s2=j.surfaces2||[];for(let i=1;i<=5;i++)if(i<s2.length)v['Path Slot '+i]=s2[i].name||'Theme';
+ const SL={7:1,8:2,10:3,12:4,13:5},yd=m=>(m/0.9144).toFixed(1),r3=x=>Math.round((x||0)*1000)/1000;
+ [['Road',0,7],['Parking Lot',3,7],['Cart Path',0,8],['Walking Path',0,12]].forEach(([nm,st,sf])=>{const cnt=new Map();
+  for(const s of j.surfaceSplines2||[])if(s.surface==sf&&s.state==st&&(s.width||0)>0.05){const key=[r3(s.width),r3(s.secondaryWidth),s.secondarySurface].join('|');cnt.set(key,(cnt.get(key)||0)+1)}
+  if(!cnt.size)return;const [w,sw,ss]=[...cnt].sort((a,b)=>b[1]-a[1])[0][0].split('|').map(Number);
+  v[`Path ${nm} Width`]=yd(w);v[`Path ${nm} Slot`]=String(SL[sf]);
+  if(SL[ss]&&sw>0){v[`Path ${nm} Edge`]=yd(sw);v[`Path ${nm} Edge Slot`]=String(SL[ss])}else v[`Path ${nm} Edge Slot`]='None'});
  return {v,unk}}
 // Is this .course file name this course's? Same names as the bunker check (c.alk), the name before ".course" with any
 // "(...)" or trailing number/REDO dropped.
-function courseMatch(c,fname){const k=c.alk||{n:[alnorm(c.n)]},base=fname.replace(/\.course$/i,''),tail=/(\s+(\d+|redo|-?23))+$/i,plain=base.replace(/^\d+\s+/,'').replace(tail,'').replace(/\s*\([^)]*\)\s*$/,'').replace(tail,'');
+function courseMatch(c,fname){const k=c.alk||{n:[alnorm(c.n)]},base=fname.replace(/\.course$/i,''),tail=/(\s+(\d+|redo|-?23|\d*hd))+$/i,plain=base.replace(/^\d+\s+/,'').replace(tail,'').replace(/\s*\([^)]*\)\s*$/,'').replace(tail,'');
  return [base,plain].some(x=>k.n.includes(alnorm(x)))}
-async function coursefiles(dir,depth=0,out=[]){for await(const [n,h] of dir.entries()){
-  if(h.kind=='file'){if(/\.course$/i.test(n))out.push(h)}else if(depth<3&&!n.startsWith('_')&&!/backup/i.test(n))await coursefiles(h,depth+1,out)}return out}
+// The owner's three folders (Dec 3 2026), same as import_game_settings.course_files(): with his Courses folder linked,
+// its own files (working copies), Published (not its "23" folder) and _00New Converted with its letter folders; with
+// _00New Converted itself linked (the older link), everything in it. Returns [{h, where}] (where = the folder's name).
+async function coursefiles(dir){const out=[],conv=n=>n.toLowerCase()=='_00new converted';
+ const walk=async(d,where,deep)=>{for await(const [n,h] of d.entries()){if(h.kind=='file'){if(/\.course$/i.test(n))out.push({h,where})}
+  else if(deep&&!/backup/i.test(n))await walk(h,`${where} / ${n}`,true)}};
+ if(conv(dir.name)){await walk(dir,dir.name,true);return out}
+ for await(const [n,h] of dir.entries()){if(h.kind=='file'){if(/\.course$/i.test(n))out.push({h,where:dir.name})}
+  else if(n.toLowerCase()=='published')await walk(h,n,false);else if(conv(n))await walk(h,n,true)}
+ return out}
 function gprint(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{};let ed=false;
  // alignment isn't in his workbook, so a reading from this browser gets no ✱
- const v=k=>{let x=String((k in mine?mine[k]:base[k])??'').trim();if(!x)return '<span class="blank"></span>';if(k=='Align Checked')x=fday(x);const own=k in mine&&!/^Align /.test(k);if(own)ed=true;return esc(x)+(own?'<sup>✱</sup>':'')};
+ const raw=k=>String((k in mine?mine[k]:base[k])??'').trim(),cs=x=>CIRC[+x]||(x=='None'?'—':x);
+ const v=k=>{if(k[0]=='='){const p=s=>`Path ${k.slice(1)} ${s}`,ks=['Width','Edge','Slot','Edge Slot'].map(p);if(!ks.some(raw))return '<span class="blank"></span>';
+   const own=ks.some(q=>q in mine);if(own)ed=true;return esc(`${raw(ks[0])||'?'}/${raw(ks[1])||'–'} ${cs(raw(ks[2]))||'?'}/${cs(raw(ks[3]))||'–'}`)+(own?'<sup>✱</sup>':'')}
+  let x=raw(k);if(!x)return '<span class="blank"></span>';if(k=='Align Checked')x=fday(x);const own=k in mine&&!/^Align /.test(k);if(own)ed=true;return esc(x)+(own?'<sup>✱</sup>':'')};
  const pub={you:'Published by Oklahoma Course Workshop',others:'Published by another designer'}[g.pub]||'Not published yet';
  const rows=GPRINT.map(([t,fs])=>`<dt>${t}</dt><dd>${fs.map(([l,k])=>`<span>${l?esc(l)+' ':''}<b>${v(k)}</b></span>`).join('')}</dd>`).join('');
  const tg=c.tgc?`<p class="pgtgc">TGC hole name filter: <b>${esc(c.tgc.f||'none yet')}</b>${c.tgc.st=='ready'?'':` (${TGCST[c.tgc.st].toLowerCase()} first)`}</p>`:'';
@@ -579,7 +664,13 @@ function bigpic(src,alt){let v=$('bpz');
  const im=v.querySelector('img');im.src=src;im.alt=alt||'';v.setAttribute('aria-label',alt||'Picture');
  v.hidden=false;document.body.classList.add('bpzon');history.pushState({bpz:1},'');v.querySelector('.bpzx').focus()}
 function gwire(c){alprune(c);const base=gbase(c),box=$('vg');
- function mark(){const m=gstore.get()[c.s]||{},n=Object.keys(m).filter(k=>!ALX.includes(k)).length;box.querySelectorAll('[data-k]').forEach(i=>i.classList.toggle('ed',i.dataset.k in m));$('grs').hidden=!n;$('gst').textContent=n?`${n} ${n==1?'change':'changes'} saved in this browser`:''}
+ // the slot order rule: an edge (secondary) surface must be in a lower slot (higher number) than its path
+ function pcheck(){const o=$('pchk');if(!o)return;const bad=[];
+  box.querySelectorAll('tr[data-p]').forEach(tr=>{const n=tr.dataset.p,s=+box.querySelector(`[data-k="Path ${n} Slot"]`).value,e=+box.querySelector(`[data-k="Path ${n} Edge Slot"]`).value,x=s&&e&&e<s;
+   tr.classList.toggle('bad',!!x);if(x)bad.push(`${PKINDS.find(p=>p[0]==n)[1]}: edge ${CIRC[e]} is above its path ${CIRC[s]}`)});
+  o.textContent=bad.length?'✗ '+bad.join(' · '):''}
+ function mark(){const m=gstore.get()[c.s]||{},n=Object.keys(m).filter(k=>!ALX.includes(k)).length;box.querySelectorAll('[data-k]').forEach(i=>i.classList.toggle('ed',i.dataset.k in m));$('grs').hidden=!n;$('gst').textContent=n?`${n} ${n==1?'change':'changes'} saved in this browser`:'';pcheck();
+  box.querySelectorAll('.tsw').forEach(s=>{const x=s.nextElementSibling;if(x)s.style.background=GTCOL[x.value]||'transparent'})}
  box.oninput=e=>{const k=e.target.dataset.k;if(!k)return;const all=gstore.get(),m=all[c.s]||{},v=e.target.value.trim();
   if(v===String(base[k]??''))delete m[k];else m[k]=v;if(Object.keys(m).length)all[c.s]=m;else delete all[c.s];gstore.set(all);mark()};
  $('grs').onclick=()=>{if(!confirm('Put this course back to the saved 2K25 settings? Your changes here will be removed.'))return;const all=gstore.get();delete all[c.s];gstore.set(all);box.querySelectorAll('[data-k]').forEach(i=>i.value=String(base[i.dataset.k]??''));mark();alshow()};
@@ -632,14 +723,14 @@ function gwire(c){alprune(c);const base=gbase(c),box=$('vg');
  // already hold values that differ, he chooses: replace them all, or only fill the empty boxes.
  const rc=$('grc');if(rc){const q=$('grq'),cf=$('gcf');let cdir=null;
   const say=(h,html)=>{q.hidden=!h;if(html)q.innerHTML=h;else q.textContent=h||''};
-  const nice=k=>({Theme:'Theme','Terrain Water':'Water level'})[k]||k.replace(/^Terrain /,'');
+  const nice=k=>({Theme:'Theme','Terrain Water':'Water level'})[k]||GLAB[k]||k.replace(/^(Terrain|Path) /,'');
   const cur=k=>{const m=gstore.get()[c.s]||{};return String(k in m?m[k]:base[k]??'')};
   const apply=(v,unk,fname,mode)=>{const all=gstore.get(),m=all[c.s]||{};let filled=0,changed=0;
    for(const [k,x] of Object.entries(v)){const now=String(k in m?m[k]:base[k]??'');if(now===x||(mode=='fill'&&now!==''))continue;
     if(x===String(base[k]??''))delete m[k];else m[k]=x;now===''?filled++:changed++}
    if(Object.keys(m).length)all[c.s]=m;else delete all[c.s];gstore.set(all);
    box.querySelectorAll('[data-k]').forEach(i=>{const k=i.dataset.k;if(k.startsWith('Align '))return;const x=String(k in m?m[k]:base[k]??'');
-    if(i.tagName=='SELECT'&&x&&![...i.options].some(o=>o.text==x))i.add(new Option(x,x),1);i.value=x;
+    if(i.tagName=='SELECT'&&x&&![...i.options].some(o=>o.value==x||o.text==x))i.add(new Option(x,x),1);i.value=x;
     i.title=unk[k]?`In ${fname}: ${unk[k]}. Its picker number isn't known yet, so type it in.`:''});
    mark();const u=Object.entries(unk);
    say(`Read ${fname}: `+(filled||changed?`${filled} box${filled==1?'':'es'} filled${changed?`, ${changed} changed`:''}.`:'everything matches what\'s here already.')+(u.length?` Not filled (type these in): ${u.map(([k,x])=>`${nice(k)} = ${x}`).join(', ')}.`:'')+' Undo my edits puts it all back.')};
@@ -650,14 +741,24 @@ function gwire(c){alprune(c);const base=gbase(c),box=$('vg');
    $('grqa').onclick=()=>apply(v,unk,fname,'all');$('grqf').onclick=()=>apply(v,unk,fname,'fill');$('grqc').onclick=()=>say('')};
   const pick=async()=>{if(window.showOpenFilePicker){try{const [fh]=await showOpenFilePicker({id:'okw-course-read',types:[{description:'2K25 course',accept:{'application/octet-stream':['.course']}}]});return await fh.getFile()}catch(e){if(e.name=='AbortError')return null}}
    return new Promise(res=>{const p=document.createElement('input');p.type='file';p.accept='.course';p.onchange=()=>res(p.files[0]||null);p.click()})};
-  const find=async()=>{if(!cdir)return null;let p=await cdir.queryPermission({mode:'read'});if(p=='prompt')p=await cdir.requestPermission({mode:'read'});if(p!='granted')return null;
-   let best=null;for(const h of await coursefiles(cdir)){if(!courseMatch(c,h.name))continue;const f=await h.getFile();if(!best||f.lastModified>best.lastModified)best=f}return best};
-  rc.onclick=async()=>{rc.disabled=true;try{let f=null;if(cdir){say('Looking in _00New Converted for this course…');f=await find().catch(()=>null)}
-    if(!f){say(cdir?'No file named for this course in _00New Converted: pick it.':'');f=await pick();if(!f){say('');return}}
-    say(`Reading ${f.name}… (big files take a few seconds)`);const {v,unk}=courseSettings(await courseOpen(f));ask(v,unk,f.name)}
-   catch(e){say(`Couldn't read that file: ${typeof e=='string'?e:'it may not be a 2K25 course file'}.`)}finally{rc.disabled=false}};
-  if(cf){const lab=()=>{cf.textContent=cdir?'Converted folder ✓':'Link converted folder';cf.title=cdir?'Read course looks in this folder first. Click to pick a different one.':'Pick your _00New Converted folder once; Read course then finds each course\'s file by itself'};lab();
-   cf.onclick=async()=>{try{cdir=await showDirectoryPicker({id:'okw-converted',mode:'read'});await alidb('readwrite',s=>s.put(cdir,'conv'));lab();say(`Linked ${cdir.name}. Read course now looks there first.`)}catch(e){if(e.name!='AbortError')say('Couldn\'t open that folder.')}};
+  // every file named for this course in the linked folder, newest first (owner, Dec 3 2026: "choices with dates")
+  const find=async()=>{if(!cdir)return [];let p=await cdir.queryPermission({mode:'read'});if(p=='prompt')p=await cdir.requestPermission({mode:'read'});if(p!='granted')return [];
+   const got=[];for(const {h,where} of await coursefiles(cdir)){if(!courseMatch(c,h.name))continue;got.push({f:await h.getFile(),where})}return got.sort((a,b)=>b.f.lastModified-a.f.lastModified)};
+  const when=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+  const read=async f=>{say(`Reading ${f.name}… (big files take a few seconds)`);const {v,unk}=courseSettings(await courseOpen(f));ask(v,unk,f.name)};
+  const other=async()=>{const f=await pick();if(f)await read(f);else say('')};
+  // the choices: newest picked; Read this one / Other file… (file window) / Cancel
+  const choose=list=>{say(`<b>Files for ${esc(c.n)}</b> (newest first)<span class="grql">${list.map((x,i)=>`<label><input type="radio" name="grqp" value="${i}"${i?'':' checked'}> <b>${esc(x.f.name.replace(/\.course$/i,''))}</b> · <i>${esc(x.where)}</i> · saved ${esc(when(x.f.lastModified))}${i?'':' <span class="grqn">newest</span>'}</label>`).join('')}</span>
+    <span class="grqb"><button type="button" class="btn sm go" id="grqr">Read this one</button><button type="button" class="btn sm" id="grqo">Other file…</button><button type="button" class="btn sm" id="grqc">Cancel</button></span>`,true);
+   $('grqr').onclick=()=>{const i=+(q.querySelector('input[name=grqp]:checked')?.value||0);read(list[i].f).catch(bad)};
+   $('grqo').onclick=()=>other().catch(bad);$('grqc').onclick=()=>say('')};
+  const bad=e=>say(`Couldn't read that file: ${typeof e=='string'?e:'it may not be a 2K25 course file'}.`);
+  rc.onclick=async()=>{rc.disabled=true;try{let list=[];if(cdir){say('Looking in your 2K25 folders for this course…');list=await find().catch(()=>[])}
+    if(list.length){choose(list);return}
+    say(cdir?'No file named for this course in your 2K25 folders: pick it.':'');await other()}
+   catch(e){bad(e)}finally{rc.disabled=false}};
+  if(cf){const lab=()=>{cf.textContent=cdir?`${cdir.name} folder ✓`:'Link Courses folder';cf.title=cdir?'Read course lists this course\'s files from here. Click to pick a different folder.':'Pick your 2K25 Courses folder once (Documents\\My Games\\PGA TOUR 2K25\\Courses); Read course then lists each course\'s files from it, _00New Converted and Published. Read only: nothing is ever changed there.'};lab();
+   cf.onclick=async()=>{try{cdir=await showDirectoryPicker({id:'okw-converted',mode:'read'});await alidb('readwrite',s=>s.put(cdir,'conv'));lab();say(`Linked ${cdir.name} (read only). Read course now lists this course's files from it.`)}catch(e){if(e.name!='AbortError')say('Couldn\'t open that folder.')}};
    alidb('readonly',s=>s.get('conv')).then(h=>{if(h){cdir=h;lab()}}).catch(()=>{})}}
  box.querySelectorAll('.bpsw button').forEach(b=>b.onclick=()=>{box.querySelectorAll('.bpsw button').forEach(x=>{x.classList.toggle('on',x==b);x.setAttribute('aria-pressed',x==b)});$('bpi').src=$('bpa').href=b.dataset.i;
   $('bpi').alt=b.dataset.i.endsWith('-a.jpg')?`USGS aerial photo of ${c.n}, same ground as the build picture`:`Top-down picture of the PGA Tour 2K25 build of ${c.n}`});

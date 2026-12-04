@@ -99,8 +99,17 @@ input,select,textarea{border:1px solid #93A69B;background:#fff;border-radius:var
 .gp :is(input,select):focus-visible{outline:2px solid var(--ac);outline-offset:1px}
 /* Read course question / result row (owner, Dec 2 2026) */
 .grq{margin:-4px 0 12px;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--sand);border-radius:6px;background:var(--panel);font-size:14px;overflow-wrap:anywhere}.grq[hidden]{display:none}
-.grq .grqb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}@media print{.grq{display:none}}
+.grq .grqb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.grq .grql{display:flex;flex-direction:column;gap:2px;margin-top:6px}.grq .grql label{display:flex;align-items:center;gap:8px;min-height:36px;padding:2px 6px;border-radius:5px;cursor:pointer}
+.grq .grql label:hover{background:rgba(0,0,0,.05)}.grq .grql input{width:18px;height:18px;flex:none}.grq .grqn{font-size:12px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--sand);color:#12302A}@media print{.grq{display:none}}
 /* Alignment panel (owner, Dec 1 2026): offset boxes like the others, the check's date and bunkers read-only */
+.gp .tsw{width:30px;height:30px;flex:none;margin-left:auto;margin-right:-4px;border-radius:5px;border:2px solid #3F5F56}
+.gp.li{--ac:#F2D98A}.gp.co{--ac:#9AD8C9}.gp.pa{--ac:#C9C2B6}
+.gp .pt{width:100%;border-collapse:collapse;margin:6px 0 2px;background:none}.gp .pt :is(th,td){background:none;position:static}.gp .pt th{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#B9CCC3;text-align:center;padding:4px 2px}
+.gp .pt tbody th{text-align:left;padding-left:0}.gp .pt td{padding:3px 2px;text-align:center;border-top:1px solid #2E4C44}.gp .pt tbody th{border-top:1px solid #2E4C44}
+.gp .pt :is(input,select){width:100%;min-width:44px;max-width:64px;min-height:40px;padding:2px 6px;font-size:16px;text-align:center}.gp .pt select{appearance:none;-webkit-appearance:none;text-align-last:center}
+.gp .pt tr.bad :is(input,select){border-color:#F08C7A}.gp .pchk{margin:6px 0 0;font-size:13px;font-weight:700;color:#F5A291}.gp .pchk:empty{display:none}.gp .pnote{margin:6px 0 4px;font-size:12px;line-height:1.4;color:#9FB5AB}
+@media print{.gp .pnote{color:#333}.gp .pchk{color:#900}}
 .gp.al{--ac:#C3A6E8}.gp output{width:150px;flex:none;min-height:44px;display:flex;align-items:center;justify-content:flex-end;padding:4px 10px;border:1px dashed #3F5F56;border-radius:6px;color:#DDE6E1;font:700 17px var(--ui);font-variant-numeric:tabular-nums}
 .gp .alnote{margin:8px 0 4px;font-size:14px;line-height:1.4;color:#DDE6E1}.gp .alnote b{color:#fff}.gp .alnote small{display:block;margin-top:4px;font-size:12px;color:#9FB5AB;overflow-wrap:anywhere}
 .gp .albtn{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.gp .btn{background:#EEF2EC;border-color:#EEF2EC;color:#12302A}.gp .btn:hover{background:#fff}.gp .alst{margin:0 0 6px;font-size:13px;color:#F2D98A;overflow-wrap:anywhere}.gp .alst:empty{display:none}
