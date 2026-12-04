@@ -314,10 +314,16 @@ const GL=['Fairway Texture','Fairway Mow Width','Fairway Mow Intensity','Light R
  // read from his .course files only (owner, Dec 3 2026; import_game_settings.file_extras, courseSettings()): CSV columns AL-BM
  'Tee Marker Width','Light Time','Light Orientation',...GCOND.map(x=>x[0]),...GSIZE.map(x=>x[0]),'Fairway End','Green Bunkers','Tee Texture',...GTYPE,...TSETS,
  ...[1,2,3,4,5].map(i=>'Path Slot '+i),...['Street','Road','Parking Lot','Cart Path','Sidewalk'].flatMap(k=>['Width','Edge','Slot','Edge Slot'].map(p=>`Path ${k} ${p}`)),
- 'Light Inclination'];  // added last (Dec 4 2026) so the CSV's earlier columns don't move
+ 'Light Inclination',  // added last (Dec 4 2026) so the CSV's earlier columns don't move
+ 'Path Driveway Width','Path Driveway Edge','Path Driveway Slot','Path Driveway Edge Slot','Path Other'];  // Dec 4 2026, last again
 // Paths (owner, Dec 3 2026): the game's five path slots (① on top of everything, ⑤ under everything) and which slot each
 // kind of path uses, with its edge (secondary) surface; an edge must sit in a lower slot than its path (pcheck()).
-const PKINDS=[['Street','Street'],['Road','Road'],['Parking Lot','Parking'],['Cart Path','Cart path'],['Sidewalk','Sidewalk']],CIRC=['','①','②','③','④','⑤'];
+// Other (not counted) line (owner, Dec 4 2026): first 5 items, then ONE link that opens the rest AND the rules note under
+// the table (both hidden until clicked; owner: one click); with no more items it reads "path rules". "show less" closes both.
+const pother=t=>{const a=t?String(t).split('; '):[],rest=a.slice(5),lab=rest.length?`+${rest.length} more`:'path rules';
+ const btn=`<button type="button" class="pmore" aria-expanded="false" onclick="const o=this.getAttribute('aria-expanded')!='true';this.closest('.gp').querySelectorAll('[data-more]').forEach(e=>e.hidden=!o);this.setAttribute('aria-expanded',o);this.textContent=o?'show less':'${lab}'">${lab}</button>`;
+ return `<p class="pother">${a.length?`<b>Other</b> (not counted): ${esc(a.slice(0,5).join('; '))}`:''}${rest.length?`<span data-more hidden>; ${esc(rest.join('; '))}</span>`:''} ${btn}</p>`};
+const PKINDS=[['Street','Street'],['Road','Road'],['Driveway','Driveway'],['Parking Lot','Parking'],['Cart Path','Cart path'],['Sidewalk','Sidewalk']],CIRC=['','①','②','③','④','⑤'];
 // Backdrop (owner, Nov 30 2026): the game's Backdrop menu is 6 pictures with no names, so it's the picture's place, 1-6.
 // Mask: "Both" is the game's word (owner's screenshot, Dec 3 2026; was "Brush & Spline")
 // Tee Color (owner's picker screenshots, Dec 3 2026): each tee set (1-5) picks one of 6 colours, stored in the file's
@@ -419,7 +425,7 @@ function game(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{},val=k
  // Lighting (owner, Dec 4 2026): he works greens with the time dark and has nearly published dark courses, so anything
  // but 12:00 PM gets a red line (pcheck); Build Kit\Publish Check.bat sets it back to exactly 12:00
  const ptab=k=>k=='li'?'<p class="pchk" id="lchk" role="status"></p>':k!='pa'?'':`<table class="pt"><thead><tr><th></th><th>Width</th><th>Edge</th><th>Slot</th><th>Edge</th></tr></thead><tbody>${PKINDS.map(([n,s])=>`<tr data-p="${n}"><th scope="row">${s}</th><td>${yd(`Path ${n} Width`)}</td><td>${yd(`Path ${n} Edge`)}</td><td>${sl(`Path ${n} Slot`)}</td><td>${sl(`Path ${n} Edge Slot`,1)}</td></tr>`).join('')}</tbody></table>
-  <p class="pchk" id="pchk" role="status"></p><p class="pnote">Widths in yards. Named by size, whatever the slot: lines 10 yd and wider are streets, 4 to 10 roads, 2.5 to 4 cart paths, narrower sidewalks; filled areas are parking. Standard: sidewalk 2.0 / 2.5, cart path 3.0 / 3.3, road 5.0 / 5.5, parking 2.0 / 2.5. Each row shows the most used setting. ① sits on top of everything, ⑤ under everything, so an edge goes in a lower slot than its path.</p>`;
+  ${pother(val('Path Other'))}<p class="pchk" id="pchk" role="status"></p><p class="pnote" data-more hidden>Widths in yards. Named by size, whatever the slot: lines 10 yd and wider are streets, 4 to 10 roads (under 60 m with a free end: driveways), 2.5 to 4 cart paths, narrower sidewalks; filled areas are parking, unless a road runs into them (cul-de-sacs). Standard: sidewalk 2.0 / 2.5, cart path 3.0 / 3.3, driveway 6.0 / none (7.0 for house #118, the two-car brick), road 5.0 / 5.5, parking 2.0 / 2.5. Each row shows the most used setting. ① sits on top of everything, ⑤ under everything, so an edge goes in a lower slot than its path.</p>`;
  const panel=s=>`<section class="gp ${s[1]}"><h3>${s[0]}</h3>${gfields(s).map(field).join('')}${ptab(s[1])}${alx(s[1])}</section>`;
  const col=ks=>GS.filter(s=>ks.includes(s[1])).map(panel).join('');
  // his build from above, turned to match the real course, with a switch to the USGS aerial of the same ground
@@ -624,12 +630,29 @@ function courseSettings(j){const v={},unk={},n=x=>typeof x=='number'?x:null,r1=x
  const pts=s=>(s.waypoints||[]).map(q=>q.waypoint||q).filter(q=>q&&q.x!=null);
  const area=s=>{const p=pts(s);let t=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];t+=a.x*b.z-b.x*a.z}return Math.abs(t)/2};
  const len=s=>{const p=pts(s);let t=0;for(let i=1;i<p.length;i++)t+=Math.hypot(p[i].x-p[i-1].x,p[i].z-p[i-1].z);return t};
- const kind=s=>{const w=(s.width||0)/0.9144;if(w<=0.05/0.9144||s.surface==10||!SL[s.surface])return null;if(s.state==3)return area(s)>=100?'Parking Lot':null;if(s.state!=0||len(s)<20)return null;const r=Math.round(w*10)/10;return r>=10?'Street':r>=4?'Road':r>=2.5?'Cart Path':'Sidewalk'};
- const grp={};for(const s of j.surfaceSplines2||[]){const nm=kind(s);if(!nm)continue;const q=m=>Math.round((m||0)/0.9144*10)/10*0.9144,key=[q(s.width),q(s.secondaryWidth),s.secondarySurface,s.surface].join('|');(grp[nm]=grp[nm]||new Map()).set(key,((grp[nm].get(key))||0)+1)}
- ['Street','Road','Parking Lot','Cart Path','Sidewalk'].forEach(nm=>{const cnt=grp[nm];
+ // Driveways (owner, Dec 4 2026): 4-10 yd lines under 60 m not joined at BOTH ends to another wide line or filled shape.
+ // Cul-de-sacs ("count as road"): a filled shape a 4 yd+ line runs into isn't parking (and doesn't vote: its width is the
+ // edge brush). 'Path Other' lists widths 0.5 yd or more off their row's (decoration strips, apartment walkways ...).
+ const segd=(p,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,L=dx*dx+dz*dz,t=L?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/L)):0;return Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz)};
+ const dist=(p,P,cl)=>{const Q=cl?[...P,P[0]]:P;let m=1e9;for(let i=1;i<Q.length;i++)m=Math.min(m,segd(p,Q[i-1],Q[i]));return m};
+ const sh=[];for(const s of j.surfaceSplines2||[]){const w=s.width||0;if(w<=0.05||s.surface==10||!SL[s.surface]||(s.state!=0&&s.state!=3))continue;const P=pts(s);if(P.length<2)continue;
+  const line=s.state==0;sh.push({s,P,yd:Math.round(w/0.9144*10)/10,line,L:line?len(s):0,A:line?0:area(s)})}
+ const wide=sh.filter(x=>x.line&&x.L>=20&&x.yd>=4),lots=sh.filter(x=>!x.line&&x.A>=100),ends=x=>[x.P[0],x.P[x.P.length-1]];
+ const joined=(e,me)=>{const r=me.s.width/2+3;return wide.some(o=>o!==me&&dist(e,o.P)<=o.s.width/2+r)||lots.some(o=>dist(e,o.P,1)<=r)};
+ const kind=x=>{if(!x.line){if(x.A<100)return null;return wide.some(o=>Math.min(...ends(o).map(e=>dist(e,x.P,1)))<=o.s.width/2+3)?null:'Parking Lot'}
+  if(x.L<20)return null;const w=x.yd;if(w>=4&&w<10&&x.L<60&&!(joined(x.P[0],x)&&joined(x.P[x.P.length-1],x)))return 'Driveway';
+  return w>=10?'Street':w>=4?'Road':w>=2.5?'Cart Path':'Sidewalk'};
+ const q=m=>Math.round((m||0)/0.9144*10)/10*0.9144,grp={};
+ for(const x of sh){const nm=kind(x);if(!nm)continue;const s=x.s,key=[q(s.width),q(s.secondaryWidth),s.secondarySurface,s.surface].join('|');(grp[nm]=grp[nm]||new Map()).set(key,((grp[nm].get(key))||0)+1)}
+ const other=[];
+ PKINDS.forEach(([nm,lab])=>{const cnt=grp[nm];
   if(!cnt||!cnt.size)return;const [w,sw,ss,sf]=[...cnt].sort((a,b)=>b[1]-a[1])[0][0].split('|').map(Number);
   v[`Path ${nm} Width`]=yd(w);v[`Path ${nm} Slot`]=String(SL[sf]);
-  if(SL[ss]&&sw>0){v[`Path ${nm} Edge`]=yd(sw);v[`Path ${nm} Edge Slot`]=String(SL[ss])}else v[`Path ${nm} Edge Slot`]='None'});
+  if(SL[ss]&&sw>0){v[`Path ${nm} Edge`]=yd(sw);v[`Path ${nm} Edge Slot`]=String(SL[ss])}else v[`Path ${nm} Edge Slot`]='None';
+  if(nm=='Parking Lot')return;const ow=new Map();
+  for(const [k,c] of cnt){const [w2,,,sf2]=k.split('|').map(Number);if(Math.abs(w2-w)/0.9144>=0.45){const kk=yd(w2)+'|'+SL[sf2];ow.set(kk,(ow.get(kk)||0)+c)}}
+  for(const [k,c] of ow){const [a,b]=k.split('|');other.push([c,`${lab} ${a} yd slot ${b}`+(c>1?` (${c})`:'')])}});
+ if(other.length){other.sort((a,b)=>b[0]-a[0]);v['Path Other']=other.map(o=>o[1]).join('; ')}  // all of them (owner: "+1 more" hid his narrow cart path)
  return {v,unk}}
 // Is this .course file name this course's? Same names as the bunker check (c.alk), the name before ".course" with any
 // "(...)" or trailing number/REDO dropped. Since Dec 4 2026 (owner: "Oak Tree CC East paths level" was missed) also any
