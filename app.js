@@ -350,7 +350,9 @@ const GPO={fw:['Fairway Width','Fairway Texture','Fairway Mow Width','Fairway Mo
  ro:['Light Rough Width','Light Rough Texture','Light Rough Firmness','Light Rough Roll','Heavy Rough Width','Heavy Rough Texture','Heavy Rough Firmness','Heavy Rough Roll'],
  bu:['Bunker Texture','Bunker Firmness','Bunker Roll','Bunker Mask','Bunker High-Res Stamping','Bunker Base Depth','Bunker Lip Depth','Bunker Lip Start','Bunker Lip Steepness','Bunker Default Pot'],
  tm:['Tee Box Size','Tee Shape','Tee Texture','Tee Marker Width','Tee Marker',...TSETS]};
-const gfields=([,k,re])=>GPO[k]||['Theme',...GL].filter(l=>re.test(l));
+// Terrain Firmness isn't shown (owner, Dec 7 2026: no game slider; 100 written in Brush Test changed no bounce or roll);
+// it stays in GL so the CSV columns don't move
+const gfields=([,k,re])=>GPO[k]||['Theme',...GL].filter(l=>re.test(l)&&l!='Terrain Firmness');
 const glab=l=>GLAB[l]||l.replace(/^(Fairway|Green) Mow/,'Mow').replace('Terrain Water','Water Level').replace(/^(Terrain|Green|Tee) (?!Texture)/,'');
 const gstore={get(){try{return JSON.parse(localStorage.getItem('okw-game')||'{}')}catch{return {}}},set(v){try{localStorage.setItem('okw-game',JSON.stringify(v))}catch{}}};
 // TGC alignment (owner, Dec 1 2026: "recorded in the page when I run bunker check", no rebuild or publish): the published
@@ -362,7 +364,10 @@ const ALX=['Align Checked','Align Bunkers','Align File'],ALL=['Align E/W','Align
 // generator sizes (owner, Dec 4 2026: Tee Box Size, Fairway/Rough Widths, Green Size only shape courses the game makes
 // for you; 0 in all his files): n/a unless the file or his sheet has a value (kept for the odd course and fantasy use)
 const GNA=['Tee Shape',...GSIZE.map(x=>x[0])];
-const gbase=c=>{const g=c.gm||{},a=c.al,s=Object.fromEntries(g.set||[]);return Object.assign(s,{Theme:g.theme??''},Object.fromEntries(GNA.filter(k=>k=='Tee Shape'||!(+s[k]>0)).map(k=>[k,'n/a'])),
+// Game defaults when nothing is recorded (owner, Dec 7 2026, every course): Fringe Width 50 (the game's own, file -1 = never
+// set; his Brush Test: 25 = 0.6, the fringe grows INWARD over the green shape), Default Pot Bunker Off (not in .course files).
+const GDEF={'Green Fringe Width':'50','Bunker Default Pot':'Off'};
+const gbase=c=>{const g=c.gm||{},a=c.al,s=Object.fromEntries(g.set||[]);for(const k in GDEF)if(s[k]==null||s[k]==='')s[k]=GDEF[k];return Object.assign(s,{Theme:g.theme??''},Object.fromEntries(GNA.filter(k=>k=='Tee Shape'||!(+s[k]>0)).map(k=>[k,'n/a'])),
  a?{'Align E/W':(+a.e||0).toFixed(1),'Align N/S':(+a.n||0).toFixed(1),'Align Checked':a.made||'','Align Bunkers':a.m!=null?String(a.m):'','Align File':a.osm||''}:{})};
 const fday=s=>{if(!s)return'';const d=new Date(String(s).replace(' ','T'));return isNaN(d)?String(s):d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};
 // One CSV laid out like Details 25: list holds [course name, value getter] pairs. Columns AH-AK: alignment E/W, N/S, the
