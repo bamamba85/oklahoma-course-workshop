@@ -235,3 +235,5 @@ footer{padding:20px 24px;color:var(--soft);font-size:14px;border-top:1px solid v
  #key.tk{grid-template-columns:repeat(3,minmax(0,1fr))}
  #key.tk button{justify-content:center;padding:8px 6px}
 }
+/* Dec 8 2026: size and Tee Shape boxes are always typeable; a faint n/a shows when there's no value */
+.gp input::placeholder{color:#7F97A6;opacity:1}

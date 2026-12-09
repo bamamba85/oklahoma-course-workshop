@@ -315,7 +315,7 @@ const GL=['Fairway Texture','Fairway Mow Width','Fairway Mow Intensity','Light R
  'Tee Marker Width','Light Time','Light Orientation',...GCOND.map(x=>x[0]),...GSIZE.map(x=>x[0]),'Fairway End','Green Bunkers','Tee Texture',...GTYPE,...TSETS,
  ...[1,2,3,4,5].map(i=>'Path Slot '+i),...['Street','Road','Parking Lot','Cart Path','Sidewalk'].flatMap(k=>['Width','Edge','Slot','Edge Slot'].map(p=>`Path ${k} ${p}`)),
  'Light Inclination',  // added last (Dec 4 2026) so the CSV's earlier columns don't move
- 'Path Driveway Width','Path Driveway Edge','Path Driveway Slot','Path Driveway Edge Slot','Path Other'];  // Dec 4 2026, last again
+ 'Path Driveway Width','Path Driveway Edge','Path Driveway Slot','Path Driveway Edge Slot','Path Other','Fairway Roll'];  // Dec 4 2026, last again
 // Paths (owner, Dec 3 2026): the game's five path slots (① on top of everything, ⑤ under everything) and which slot each
 // kind of path uses, with its edge (secondary) surface; an edge must sit in a lower slot than its path (pcheck()).
 // Other (not counted) line (owner, Dec 4 2026): first 5 items, then ONE link that opens the rest AND the rules note under
@@ -345,7 +345,7 @@ const GCOL=[2,3,4,6,8,10,11,12,13,14,16,17,18,19,20,21,23,25,26,27,28,29,30,31,3
 const GS=[['Theme','th',/^(Theme|Backdrop)$/],['Fairway','fw',/^Fairway /],['Green','gr',/^Green /],['Rough','ro',/ Rough /],['Tee','tm',/^Tee /],['Bunker','bu',/^Bunker /],['Terrain','te',/^Terrain /],
  ['Lighting','li',/^Light (Time|Orientation|Inclination)$/],['Paths','pa',/^Path Slot /],['Alignment','al',/^Align [EN]/]];
 // boxes in the game menus' order (owner's screenshots, Dec 3 2026); other panels keep GL's order
-const GPO={fw:['Fairway Width','Fairway Texture','Fairway Mow Width','Fairway Mow Intensity','Fairway Firmness','Fairway Start','Fairway End','Fairway Edge'],
+const GPO={fw:['Fairway Width','Fairway Texture','Fairway Mow Width','Fairway Mow Intensity','Fairway Firmness','Fairway Roll','Fairway Start','Fairway End','Fairway Edge'],
  gr:['Green Size','Green Slope','Green Texture','Green Mow Width','Green Mow Intensity','Green Firmness','Green Speed','Green Fringe Width','Green Bunkers','Green Flag'],
  ro:['Light Rough Width','Light Rough Texture','Light Rough Firmness','Light Rough Roll','Heavy Rough Width','Heavy Rough Texture','Heavy Rough Firmness','Heavy Rough Roll'],
  bu:['Bunker Texture','Bunker Firmness','Bunker Roll','Bunker Mask','Bunker High-Res Stamping','Bunker Base Depth','Bunker Lip Depth','Bunker Lip Start','Bunker Lip Steepness','Bunker Default Pot'],
@@ -367,7 +367,7 @@ const GNA=['Tee Shape',...GSIZE.map(x=>x[0])];
 // Game defaults when nothing is recorded (owner, Dec 7 2026, every course): Fringe Width 50 (the game's own, file -1 = never
 // set; his Brush Test: 25 = 0.6, the fringe grows INWARD over the green shape), Default Pot Bunker Off (not in .course files).
 const GDEF={'Green Fringe Width':'50','Bunker Default Pot':'Off'};
-const gbase=c=>{const g=c.gm||{},a=c.al,s=Object.fromEntries(g.set||[]);for(const k in GDEF)if(s[k]==null||s[k]==='')s[k]=GDEF[k];return Object.assign(s,{Theme:g.theme??''},Object.fromEntries(GNA.filter(k=>k=='Tee Shape'||!(+s[k]>0)).map(k=>[k,'n/a'])),
+const gbase=c=>{const g=c.gm||{},a=c.al,s=Object.fromEntries(g.set||[]);for(const k in GDEF)if(s[k]==null||s[k]==='')s[k]=GDEF[k];return Object.assign(s,{Theme:g.theme??''},Object.fromEntries(GNA.filter(k=>k in s&&!(+s[k]>0)).map(k=>[k,''])),
  a?{'Align E/W':(+a.e||0).toFixed(1),'Align N/S':(+a.n||0).toFixed(1),'Align Checked':a.made||'','Align Bunkers':a.m!=null?String(a.m):'','Align File':a.osm||''}:{})};
 const fday=s=>{if(!s)return'';const d=new Date(String(s).replace(' ','T'));return isNaN(d)?String(s):d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};
 // One CSV laid out like Details 25: list holds [course name, value getter] pairs. Columns AH-AK: alignment E/W, N/S, the
@@ -410,12 +410,12 @@ function fileout(name,text,type){const a=document.createElement('a');a.href=URL.
 function game(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{},val=k=>String(k in mine?mine[k]:base[k]??'');
  const pub={you:'Published by Oklahoma Course Workshop',others:'Published by another designer'}[g.pub]||'Not published yet';
  const lab=glab;
- const field=k=>{const id='g-'+k.replace(/ /g,'-').toLowerCase();return `<div><label for="${id}">${esc(lab(k))}</label>${GNA.includes(k)&&(k=='Tee Shape'||!(+val(k)>0))?`<output id="${id}">n/a</output>`:k=='Theme'?`<select id="${id}" data-k="Theme"><option value="">Not set</option>${(!val(k)||THEMES.includes(val(k))?THEMES:[val(k),...THEMES]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
+ const field=k=>{const id='g-'+k.replace(/ /g,'-').toLowerCase();return `<div><label for="${id}">${esc(lab(k))}</label>${k=='Theme'?`<select id="${id}" data-k="Theme"><option value="">Not set</option>${(!val(k)||THEMES.includes(val(k))?THEMES:[val(k),...THEMES]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
   :GOPT[k]?`${TSETS.includes(k)?`<i class="tsw" style="background:${GTCOL[val(k)]||'transparent'}" aria-hidden="true"></i>`:''}<select id="${id}" data-k="${esc(k)}"><option value="">Not set</option>${(!val(k)||GOPT[k].includes(val(k))?GOPT[k]:[val(k),...GOPT[k]]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
   :/Depth$/.test(k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="${esc(val(k))}">`
   :/^Align /.test(k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="-50" max="50" step="0.1" value="${esc(val(k))}">`
-  :/^(Light Time|Path Slot |Green Speed$|Tee (Shape|Color)$)/.test(k)?`<input id="${id}" data-k="${esc(k)}" type="text" value="${esc(val(k))}">`
-  :GSIZE.some(x=>x[0]==k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="${esc(val(k))}">`
+  :/^(Light Time|Path Slot |Green Speed$|Tee (Shape|Color)$)/.test(k)?`<input id="${id}" data-k="${esc(k)}" type="text"${k=='Tee Shape'?' placeholder="n/a"':''} value="${esc(val(k))}">`
+  :GSIZE.some(x=>x[0]==k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="200" step="0.1" placeholder="n/a" value="${esc(val(k))}">`
   :k=='Light Orientation'?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="-360" max="360" step="0.1" value="${esc(val(k))}">`
   :k=='Light Inclination'?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="90" step="0.1" value="${esc(val(k))}">`
   :`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="numeric" min="${k=='Backdrop'?1:0}" max="${k=='Backdrop'?6:100}" step="1" value="${esc(val(k))}">`}</div>`};
@@ -611,7 +611,7 @@ function courseSettings(j){const v={},unk={},n=x=>typeof x=='number'?x:null,r1=x
  // shown as the game's menu shows them (owner, Dec 4 2026: -180.0, not 180): sign kept, one decimal
  if(n(j.sunOrientation)!=null)v['Light Orientation']=j.sunOrientation.toFixed(1);
  if(n(j.sunInclination)!=null)v['Light Inclination']=j.sunInclination.toFixed(1);
- GCOND.forEach(([lab,k])=>{const x=n(j[k]);if(x!=null)v[lab]=x<0?'50':String(Math.round(x*100))});
+ GCOND.forEach(([lab,k])=>{const x=n(j[k]);if(x!=null)v[lab]=x<0?'50':String(Math.round(x*100))});{const x=n(j.fairwaySpeed);if(x!=null)v['Fairway Roll']=x<0?'50':String(Math.round(x*100))}  // Fairway Roll (owner, Dec 8 2026): back, like the other Roll boxes
  // Scales from two courses (owner's menus, Dec 3 2026: Trosper GC HD and Brush Test): Fairway Firmness when the fairway's
  // own is unset = the info part's terrainFirmness (0.5 = 50, 0.75 = 75); Start = fairwayStart / 2.5 (75 = 30, 150 = 60);
  // Edge = fairwayNoiseScale x 100 (0.8 = 80, 0.197 = 20); Slope = greenNoise.scale / 0.004518 (0.1545 = 34, 0.3614 = 80);
