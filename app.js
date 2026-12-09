@@ -84,6 +84,10 @@ const TC={Ready:'#2F7A4B',Good:'#B8922F',Thin:'#8FA096'};
 const RC={Green:'#2E6B4F',Frontier:'#C8631C','Red Carpet':'#8E2F3C','Great Plains':'#B9842B',Chickasaw:'#3F6F8C',Choctaw:'#5B4E7E'};
 // [name, description]: on phones only the name shows (owner, Nov 10 2026)
 const TK=[['Ready','scorecard and full hole map'],['Good','scorecard'],['Thin','needs research']];
+// Local areas (owner, Dec 9 2026: "like the country region display on map, another choice"): his own picks, saved with his
+// status and notes in 'okw' as loc ('OKC' / 'Tulsa'), so they sync privately like them; visitors have none, so the map's
+// Local button shows only in his browsers. [saved value, key label, colour]
+const LA=[['OKC','OKC area','#C9281F'],['Tulsa','Tulsa area','#2C6FB0']],LC=Object.fromEntries(LA.map(a=>[a[0],a[2]]));
 async function home(){
  const [D,M]=await Promise.all([fetch('data/index.json').then(r=>r.json()),fetch('data/map.json').then(r=>r.json())]);
  progress(D);
@@ -91,7 +95,13 @@ async function home(){
  const T=[['Everything',c=>true],['18 holes',c=>c.h==18&&c.st!=='Inactive'],['9 holes',c=>c.h==9&&c.st!=='Inactive'],['Lost courses',c=>c.st==='Inactive']];
  let tab=0;
  $('tabs').innerHTML=T.map((t,i)=>`<button role="tab" data-i="${i}" aria-selected="${i==0}">${t[0]}<small></small></button>`).join('');
- let view='tier',ft='',fr='';
+ let view='tier',ft='',fr='',fa='';
+ // the Local view button exists only while he has a course marked with a local area
+ const hasLoc=()=>Object.values(store.get()).some(v=>v&&v.loc);
+ function locbtn(){let b=$('views').querySelector('[data-v=loc]');const on=hasLoc();
+  if(on&&!b){$('views').insertAdjacentHTML('beforeend','<button type="button" data-v="loc" aria-pressed="false">Local</button>');b=$('views').lastElementChild}
+  if(b)b.hidden=!on;if(!on&&view=='loc'){view='tier';fa=''}
+  [...$('views').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.v==view))}
  const svg=$('map');svg.setAttribute('viewBox',M.vb.join(' '));
  svg.innerHTML=M.p.map((p,i)=>`<path class="co" d="${p}" data-r="${esc((M.pr||[])[i]||'').replace(' Country','')}"/>`).join('')+D.filter(c=>c.mx!=null).map(c=>`<a class="pin" data-s="${c.s}" href="course.html?c=${c.s}" aria-label="${esc(c.n)}"><circle class="dot" cx="${c.mx}" cy="${c.my}" r="4.2" fill="${TC[c.tier]}"/></a>`).join('')+M.towns.map(t=>`<text class="town" x="${t[1]}" y="${t[2]+14}" text-anchor="middle">${t[0]}</text>`).join('')+'<g id="hi"></g><text id="tip"></text>';
  const pins=Object.fromEntries([...svg.querySelectorAll('.pin')].map(p=>[p.dataset.s,p]));
@@ -116,24 +126,24 @@ async function home(){
  const rank={Ready:0,Good:1,Thin:2};
  function draw(){const q=$('q').value.toLowerCase().trim(),s=store.get();
   [...$('tabs').children].forEach((b,i)=>{const L=D.filter(T[i][1]);b.querySelector('small').textContent=`${L.filter(c=>DONE.includes(s[c.s]?.st)).length} of ${L.length} done`});
-  let R=D.filter(q?()=>true:T[tab][1]).filter(c=>(!q||(c.n+' '+c.ci+' '+(c.ar||'')+' '+(c.aka||'')).toLowerCase().includes(q))&&(!ft||c.tier==ft)&&(!fr||c.r==fr)&&(!$('mst').value||stat(c,s)==$('mst').value)&&(!$('dif').value||($('dif').value=='-'?!c.d:c.d==$('dif').value)));
+  let R=D.filter(q?()=>true:T[tab][1]).filter(c=>(!q||(c.n+' '+c.ci+' '+(c.ar||'')+' '+(c.aka||'')).toLowerCase().includes(q))&&(!ft||c.tier==ft)&&(!fr||c.r==fr)&&(!fa||s[c.s]?.loc==fa)&&(!$('mst').value||stat(c,s)==$('mst').value)&&(!$('dif').value||($('dif').value=='-'?!c.d:c.d==$('dif').value)));
   // Sort (owner, Nov 19 2026): name A-Z / Z-A, town, longest / shortest first; courses with no yardage go last either way
   const o=$('sort').value,nm=(a,b)=>a.n.localeCompare(b.n),len=d=>(a,b)=>(!a.y)-(!b.y)||d*((a.y||0)-(b.y||0))||nm(a,b);
   R.sort(o=='c'?(a,b)=>a.ci.localeCompare(b.ci)||nm(a,b):o=='nz'?(a,b)=>nm(b,a):o=='y'?len(-1):o=='ys'?len(1):nm);
-  const fl=fr?fr+' Country':ft;   // a picked map colour says so above the list, with a way out (Dec 3 2026)
+  const fl=fa?(LA.find(a=>a[0]==fa)||[0,fa])[1]:fr?fr+' Country':ft;   // a picked map colour says so above the list, with a way out (Dec 3 2026)
   $('ct').innerHTML=esc(R.length+(R.length==1?' course':' courses')+(q?', searching all tabs':''))+(fl?` · <b>${esc(fl)} only</b> <button type="button" class="clrf" id="clrf">Show all</button>`:'');
   $('rows').innerHTML=R.length?R.map(c=>`<li><a data-s="${c.s}" href="course.html?c=${c.s}"><b>${esc(c.n)}${c.st=='Unconfirmed'?' <span class="nc">Not Confirmed</span>':''}</b><span class="num">${[c.p?'Par '+c.p:'',c.y?fmt(c.y)+' yds':''].filter(Boolean).join(', ')}</span><span class="m">${esc(c.ci)}${c.mx==null?', not on the map yet':''}, <span class="mine ${s[c.s]?.st?s[c.s].st.split(' ')[0]:'auto'}">${esc(slbl(stat(c,s)))}</span></span>${c.st=='Inactive'?'<span class="num"><span class="lost">Inactive</span></span>':`<span class="num tier ${c.tier}">${c.tier}</span>`}</a></li>`).join(''):'<li class="empty">No courses match. Clear the search, tap the selected map color again, or choose another tab.</li>';
   const show=new Set(R.map(c=>c.s));for(const k in pins)pins[k].classList.toggle('off',!show.has(k));save()}
  // The search, tab, sort, filters and scroll position stay for this browser tab, so coming back to the list keeps them.
  const SK='okw-list';let saved=null;
- function save(){try{sessionStorage.setItem(SK,JSON.stringify({tabn:T[tab][0],q:$('q').value,sort:$('sort').value,mst:$('mst').value,dif:$('dif').value,view,ft,fr,y:scrollY}))}catch{}}
+ function save(){try{sessionStorage.setItem(SK,JSON.stringify({tabn:T[tab][0],q:$('q').value,sort:$('sort').value,mst:$('mst').value,dif:$('dif').value,view,ft,fr,fa,y:scrollY}))}catch{}}
  try{saved=JSON.parse(sessionStorage.getItem(SK)||'null')}catch{}
  if(saved){tab=Math.max(0,T.findIndex(t=>t[0]===saved.tabn));  // the tab is kept by name; anything else opens on Everything
   $('q').value=saved.q||'';$('sort').value=saved.sort||'n';if($('sort').selectedIndex<0)$('sort').value='n';$('mst').value=saved.mst=='-'?'':saved.mst||'';if($('mst').selectedIndex<0)$('mst').value='';$('dif').value=saved.dif||'';if($('dif').selectedIndex<0)$('dif').value='';
-  view=saved.view=='reg'?'reg':'tier';ft=saved.ft||'';fr=saved.fr||'';
+  view=['reg','loc'].includes(saved.view)?saved.view:'tier';ft=saved.ft||'';fr=saved.fr||'';fa=saved.fa||'';
   // a picked map colour (region or data level) stays only when coming Back from a course page; a refresh or a new visit
   // shows the whole map again (owner, Dec 3 2026: Frontier Country stayed picked and he thought courses were lost)
-  try{if((performance.getEntriesByType('navigation')[0]||{}).type!=='back_forward')ft=fr=''}catch{}
+  try{if((performance.getEntriesByType('navigation')[0]||{}).type!=='back_forward')ft=fr=fa=''}catch{}
   [...$('tabs').children].forEach((x,i)=>x.setAttribute('aria-selected',i==tab));[...$('views').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.v==view))}
  addEventListener('pagehide',save);
  // Top button (owner, Nov 19 2026): PC, phones and tablets (his Fire HD 10 has no tap-the-clock shortcut); shows after
@@ -143,16 +153,18 @@ async function home(){
   tt.onclick=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
  $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=+b.dataset.i;[...$('tabs').children].forEach(x=>x.setAttribute('aria-selected',x==b));draw()};
  ['q','sort','mst','dif'].forEach(i=>$(i).oninput=draw);
- function paint(){const rg=view=='reg';svg.classList.toggle('rg',rg);
+ function paint(){const rg=view=='reg',lc=view=='loc',sv=store.get();svg.classList.toggle('rg',rg);
   svg.querySelectorAll('.co').forEach(p=>p.style.fill=rg&&RC[p.dataset.r]?RC[p.dataset.r]:'');
-  svg.querySelectorAll('.pin').forEach(a=>{const c=D.find(x=>x.s==a.dataset.s);a.firstChild.setAttribute('fill',rg?RC[c.r]||'#8FA096':TC[c.tier])});
-  const items=rg?Object.keys(RC).map(r=>[r,r+' Country',RC[r],D.filter(c=>c.r==r).length]):TK.map(t=>[t[0],t[1],TC[t[0]],D.filter(c=>c.tier==t[0]).length]),sel=rg?fr:ft;
-  $('key').classList.toggle('tk',!rg);  // Ready/Good/Thin: one row of three on phones
-  $('key').innerHTML=items.map(i=>`<button type="button" data-k="${esc(i[0])}" aria-pressed="${sel==i[0]}" style="--c:${i[2]}">${rg?`<span>${esc(i[0])}<span class="kc"> Country</span></span>`:`<span>${esc(i[0])}<span class="kd">: ${esc(i[1])}</span></span>`} <small>${i[3]}</small></button>`).join('')}
- $('views').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.v==view)return;view=b.dataset.v;ft=fr='';[...$('views').children].forEach(x=>x.setAttribute('aria-pressed',x==b));paint();draw()};
- $('key').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;if(view=='reg')fr=fr==k?'':k;else ft=ft==k?'':k;paint();draw()};
- $('ct').onclick=e=>{if(e.target.id=='clrf'){ft=fr='';paint();draw()}};
- paint();
+  // Local: his OKC / Tulsa courses in their colours, every other course grey
+  svg.querySelectorAll('.pin').forEach(a=>{const c=D.find(x=>x.s==a.dataset.s);a.firstChild.setAttribute('fill',lc?LC[sv[c.s]?.loc]||'#C5CEC8':rg?RC[c.r]||'#8FA096':TC[c.tier]);
+   if(lc&&LC[sv[c.s]?.loc])svg.insertBefore(a,hi)});  // his local pins drawn last, so grey ones never cover them
+  const items=lc?LA.map(a=>[a[0],a[1],a[2],D.filter(c=>sv[c.s]?.loc==a[0]).length]):rg?Object.keys(RC).map(r=>[r,r+' Country',RC[r],D.filter(c=>c.r==r).length]):TK.map(t=>[t[0],t[1],TC[t[0]],D.filter(c=>c.tier==t[0]).length]),sel=lc?fa:rg?fr:ft;
+  $('key').classList.toggle('tk',!rg&&!lc);  // Ready/Good/Thin: one row of three on phones
+  $('key').innerHTML=items.map(i=>`<button type="button" data-k="${esc(i[0])}" aria-pressed="${sel==i[0]}" style="--c:${i[2]}">${lc?`<span>${esc(i[1])}</span>`:rg?`<span>${esc(i[0])}<span class="kc"> Country</span></span>`:`<span>${esc(i[0])}<span class="kd">: ${esc(i[1])}</span></span>`} <small>${i[3]}</small></button>`).join('')}
+ $('views').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.v==view)return;view=b.dataset.v;ft=fr=fa='';[...$('views').children].forEach(x=>x.setAttribute('aria-pressed',x==b));paint();draw()};
+ $('key').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;if(view=='loc')fa=fa==k?'':k;else if(view=='reg')fr=fr==k?'':k;else ft=ft==k?'':k;paint();draw()};
+ $('ct').onclick=e=>{if(e.target.id=='clrf'){ft=fr=fa='';paint();draw()}};
+ locbtn();paint();
  const ev=(el,sel)=>{el.addEventListener('mouseover',e=>{const a=e.target.closest(sel);if(a)mark(a.dataset.s,true)});el.addEventListener('mouseout',e=>{const a=e.target.closest(sel);if(a)mark(a.dataset.s,false)});el.addEventListener('focusin',e=>{const a=e.target.closest(sel);if(a)mark(a.dataset.s,true)});el.addEventListener('focusout',e=>{const a=e.target.closest(sel);if(a)mark(a.dataset.s,false)})};
  ev($('rows'),'a');ev(svg,'.pin');svg.addEventListener('mouseleave',clear);$('rows').addEventListener('mouseleave',clear);addEventListener('pageshow',e=>{clear();if(e.persisted){progress(D);draw()}});addEventListener('scroll',()=>{if(cur&&document.activeElement?.dataset?.s===cur)return;clear()},{passive:true,capture:true});draw();
  if(saved?.y)requestAnimationFrame(()=>scrollTo(0,saved.y));
@@ -168,7 +180,7 @@ async function home(){
   const tr=v._trace&&typeof v._trace=='object'?Object.fromEntries(Object.entries(v._trace).filter(([k,x])=>known(k)&&x&&typeof x.h=='object')):{};if(Object.keys(tr).length)try{localStorage.setItem('okw-trace',JSON.stringify({...tget(),...tr}))}catch{}
   progress(D);draw();gk();const n=Object.keys(ok).length,m=Object.keys(g).length,t=Object.keys(tr).length;const cn=x=>`${x} ${x==1?'course':'courses'}`;
   $('rsm').textContent=[n?`Restored ${cn(n)}.`:'',m?`2K25 setting changes for ${cn(m)}.`:'',t?`Drawn hole routes for ${cn(t)}.`:''].filter(Boolean).join(' ')||'Nothing in that file matched a course.'}catch{$('rsm').textContent='That file is not a progress backup. Choose the file made by Download my progress.'}}
- syncui(()=>{progress(D);draw();gk()})}
+ syncui(()=>{progress(D);locbtn();paint();draw();gk()})}
 // The home page's Sync with GitHub section (owner, Nov 19 2026); refresh() redraws the page after a sync brings changes
 function syncui(refresh){if(!$('sync'))return;
  const show=()=>{const c=SYNC.cfg(),l=SYNC.last(),t=l?.at?new Date(l.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
@@ -850,7 +862,7 @@ async function kit(){
  ${shapes(c)}
  ${ck(c.lidar.length?'y':'n','Point cloud',c.lidar.length?`EPSG ${c.pe}, ${feet?'US survey feet':'meters'}, ${c.lidar.length} ${c.lidar.length==1?'tile':'tiles'}, about ${fmt(Math.round(mb(c.lidar)))} MB`:'No match, location unknown')}
  ${ck(c.sl?'y':'n','Rating and slope',c.sl?`${c.ra} / ${c.sl}`:'Not found')}</ul>
- <h2>Your build</h2><label for="bs">Status</label><select id="bs"><option value="">${esc(c.os||'No OSM')} (automatic)</option><option>LIDAR done</option><option>Built</option><option>Done by Others</option></select><label for="bn">Notes</label><textarea id="bn" placeholder="Share code, corrections, what's left"></textarea></aside></div>
+ <h2>Your build</h2><label for="bs">Status</label><select id="bs"><option value="">${esc(c.os||'No OSM')} (automatic)</option><option>LIDAR done</option><option>Built</option><option>Done by Others</option></select><label for="bl">Local area</label><select id="bl"><option value="">None</option>${LA.map(a=>`<option value="${a[0]}">${esc(a[1])}</option>`).join('')}</select><label for="bn">Notes</label><textarea id="bn" placeholder="Share code, corrections, what's left"></textarea></aside></div>
  <section class="printonly pgame" id="pgame">${gprint(c)}</section><section class="printonly pnotes"><h2>Notes:</h2><div class="pnl"></div></section>
  ${c.lidar.length?`<section class="sec" id="lidar"><h2>Point cloud files</h2><p>These are the primary terrain files for this course. Use them on their own, with no conversion.</p>
  <dl class="facts pc"><dt>EPSG</dt><dd><b>${c.pe}</b>, ${esc(c.pn)}</dd><dt>Units</dt><dd>${feet?'US survey feet, for position and height':'Meters, for position and height'}</dd><dt>Files</dt><dd>${c.lidar.length} ${c.lidar.length==1?'tile':'tiles'}, about ${fmt(Math.round(mb(c.lidar)))} MB</dd><dt>In TGC Tools</dt><dd>Leave Force EPSG and the unit override blank. If the tool can't detect the projection, enter EPSG ${c.pe}${feet?' and a unit of 0.3048006096012192':''}.</dd></dl>${tgcbox(c)}
@@ -879,8 +891,10 @@ async function kit(){
  $('back').onclick=e=>{try{const r=new URL(document.referrer);if(r.origin===location.origin&&/(\/|index\.html|home\.html)$/.test(r.pathname)&&history.length>1){e.preventDefault();history.back()}}catch{}};
  if(PC&&c.ob)$('osmck').onclick=()=>osmCheck(c);
  if($('lidck'))$('lidck').onclick=()=>lidarCheck(c);
- $('bs').value=me.st||'';$('bn').value=me.note||'';
- const save=()=>{const v=store.get();v[c.s]={st:$('bs').value,note:$('bn').value};if(!v[c.s].st&&!v[c.s].note)delete v[c.s];store.set(v);fetch('data/index.json').then(r=>r.json()).then(d=>progress(d))};
- $('bs').oninput=save;$('bn').oninput=save;
+ $('bs').value=me.st||'';$('bn').value=me.note||'';$('bl').value=me.loc||'';
+ // status, local area (Dec 9 2026) and notes save together; any other field in the entry is kept, and an empty entry goes
+ const save=()=>{const v=store.get(),e={...(v[c.s]||{}),st:$('bs').value,note:$('bn').value,loc:$('bl').value};if(!e.loc)delete e.loc;
+  v[c.s]=e;if(Object.values(e).every(x=>!x))delete v[c.s];store.set(v);fetch('data/index.json').then(r=>r.json()).then(d=>progress(d))};
+ $('bs').oninput=save;$('bn').oninput=save;$('bl').oninput=save;
  // a sync from another device updated this course: show it unless he's typing here right now
- addEventListener('okw-synced',()=>{const m=store.get()[c.s]||{};if(document.activeElement!==$('bs'))$('bs').value=m.st||'';if(document.activeElement!==$('bn'))$('bn').value=m.note||'';fetch('data/index.json').then(r=>r.json()).then(d=>progress(d))})}
+ addEventListener('okw-synced',()=>{const m=store.get()[c.s]||{};if(document.activeElement!==$('bs'))$('bs').value=m.st||'';if(document.activeElement!==$('bn'))$('bn').value=m.note||'';if(document.activeElement!==$('bl'))$('bl').value=m.loc||'';fetch('data/index.json').then(r=>r.json()).then(d=>progress(d))})}
