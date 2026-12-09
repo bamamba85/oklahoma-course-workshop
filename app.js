@@ -623,8 +623,8 @@ function courseSettings(j){const v={},unk={},n=x=>typeof x=='number'?x:null,r1=x
  if(n(j.greenNoise?.scale)!=null)v['Green Slope']=String(Math.round(j.greenNoise.scale/0.004518));
  if(n(j.greenFringeRadius)!=null&&j.greenFringeRadius>=0)v['Green Fringe Width']=String(Math.round(250*j.greenFringeRadius-125));
  if(n(j.greenSpeed)!=null&&j.greenSpeed>=0)v['Green Speed']=(3+7.47*j.greenSpeed).toFixed(1);
- GSIZE.forEach(([lab,k])=>{const x=n(j[k]);if(x>0)v[lab]=(x/0.9144).toFixed(1)});  // generator sizes: only when set, else n/a (gbase)
- if(n(j.fairwayEnd)!=null)v['Fairway End']=String(Math.round(j.fairwayEnd));if(n(j.hazardGreenCount)!=null)v['Green Bunkers']=String(Math.round(j.hazardGreenCount));
+ GSIZE.forEach(([lab,k])=>{const x=n(j[k]);if(x>0){const y=x/0.9144*(lab=='Fairway Width'?2:1);v[lab]=lab=='Tee Box Size'?y.toFixed(1):String(Math.round(y))}});  // as the game's menus show them (owner's Tropical Juney screenshots, Dec 8 2026): fairway = twice the file's radius; whole yards except the tee box  // generator sizes: only when set, else n/a (gbase)
+ if(n(j.fairwayEnd)!=null)v['Fairway End']=String(Math.round(j.fairwayEnd));if(n(j.hazardGreenCount)!=null)v['Green Bunkers']=String(Math.round(j.hazardGreenCount*10));
  if(j.teeTexture===0)v['Tee Texture']='0';{const names=Object.keys(GTCOL),n=Math.max(0,...(j.holes3||[]).map(h=>(h.tees||[]).length));(j.teeColours||[]).slice(0,n).forEach((x,i)=>{if(names[x])v[TSETS[i]]=names[x]})}
  const s2=j.surfaces2||[];for(let i=1;i<=5;i++)if(i<s2.length)v['Path Slot '+i]=s2[i].name||'Theme';
  const SL={7:1,8:2,10:3,12:4,13:5},yd=m=>(m/0.9144).toFixed(1),r3=x=>Math.round((x||0)*1000)/1000;
