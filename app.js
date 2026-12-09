@@ -63,12 +63,13 @@ const DONE=['Built','Done by Others'];
 // Status shown for a course: his own (saved in 'okw': LIDAR done, In progress, Built, Done by Others, in build
 // order: converted for 2K25, then building, then built and published; owner, Nov 10 2026) or, if he
 // hasn't set one, the automatic map status from the build (No OSM, Partial OSM, Full OSM). Saved values never change.
-const stat=(c,s)=>s[c.s]?.st||c.os||'No OSM',slbl=v=>v==='In progress'?'In Progress':v;
+// shown words for saved values: 'Built' shows as Published (owner, Dec 9 2026; the saved value stays 'Built')
+const stat=(c,s)=>s[c.s]?.st||c.os||'No OSM',slbl=v=>v==='In progress'?'In Progress':v==='Built'?'Published':v;
 // Progress line (top bar): the total done on the left, then every course counted under the status it shows, in build
 // order (owner, Nov 10 2026). L: the course list from data/index.json. Saved values are never renamed.
 // [saved value, label, colour]: each status has its own colour, used for its bullet and its piece of the bar
 const PORDER=[['No OSM','No OSM','#93A39C'],['Partial OSM','Partial OSM','#E0A458'],['Full OSM','Full OSM','#6CC489'],['LIDAR done','LIDAR done','#B39DE8'],
- ['In progress','in progress','#F07F6C'],['Built','built','#D8BE78'],['Done by Others','by others','#8CC7E8']];
+ ['In progress','in progress','#F07F6C'],['Built','published','#D8BE78'],['Done by Others','by others','#8CC7E8']];
 function progress(L){const total=L.length,sv=store.get(),cnt={};L.forEach(c=>{const k=stat(c,sv);cnt[k]=(cnt[k]||0)+1});const n=k=>cnt[k]||0,b=n('Built'),o=n('Done by Others');
  // three lines (owner, Nov 10 2026): the total beside the bar, level with the top links; then the automatic map
  // statuses; then his own build statuses, each in small type with its own coloured bullet
@@ -862,7 +863,7 @@ async function kit(){
  ${shapes(c)}
  ${ck(c.lidar.length?'y':'n','Point cloud',c.lidar.length?`EPSG ${c.pe}, ${feet?'US survey feet':'meters'}, ${c.lidar.length} ${c.lidar.length==1?'tile':'tiles'}, about ${fmt(Math.round(mb(c.lidar)))} MB`:'No match, location unknown')}
  ${ck(c.sl?'y':'n','Rating and slope',c.sl?`${c.ra} / ${c.sl}`:'Not found')}</ul>
- <h2>Your build</h2><label for="bs">Status</label><select id="bs"><option value="">${esc(c.os||'No OSM')} (automatic)</option><option>LIDAR done</option><option>Built</option><option>Done by Others</option></select><label for="bl">Local area</label><select id="bl"><option value="">None</option>${LA.map(a=>`<option value="${a[0]}">${esc(a[1])}</option>`).join('')}</select><label for="bn">Notes</label><textarea id="bn" placeholder="Share code, corrections, what's left"></textarea></aside></div>
+ <h2>Your build</h2><label for="bs">Status</label><select id="bs"><option value="">${esc(c.os||'No OSM')} (automatic)</option><option>LIDAR done</option><option value="Built">Published</option><option>Done by Others</option></select><label for="bl">Local area</label><select id="bl"><option value="">None</option>${LA.map(a=>`<option value="${a[0]}">${esc(a[1])}</option>`).join('')}</select><label for="bn">Notes</label><textarea id="bn" placeholder="Share code, corrections, what's left"></textarea></aside></div>
  <section class="printonly pgame" id="pgame">${gprint(c)}</section><section class="printonly pnotes"><h2>Notes:</h2><div class="pnl"></div></section>
  ${c.lidar.length?`<section class="sec" id="lidar"><h2>Point cloud files</h2><p>These are the primary terrain files for this course. Use them on their own, with no conversion.</p>
  <dl class="facts pc"><dt>EPSG</dt><dd><b>${c.pe}</b>, ${esc(c.pn)}</dd><dt>Units</dt><dd>${feet?'US survey feet, for position and height':'Meters, for position and height'}</dd><dt>Files</dt><dd>${c.lidar.length} ${c.lidar.length==1?'tile':'tiles'}, about ${fmt(Math.round(mb(c.lidar)))} MB</dd><dt>In TGC Tools</dt><dd>Leave Force EPSG and the unit override blank. If the tool can't detect the projection, enter EPSG ${c.pe}${feet?' and a unit of 0.3048006096012192':''}.</dd></dl>${tgcbox(c)}
