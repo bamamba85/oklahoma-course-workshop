@@ -237,3 +237,6 @@ footer{padding:20px 24px;color:var(--soft);font-size:14px;border-top:1px solid v
 }
 /* Dec 8 2026: size and Tee Shape boxes are always typeable; a faint n/a shows when there's no value */
 .gp input::placeholder{color:#7F97A6;opacity:1}
+
+/* Dec 9 2026 (owner): footer line centred on PC only (phones keep it left) */
+@media(hover:hover) and (min-width:561px){footer{text-align:center}}
