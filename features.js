@@ -114,6 +114,12 @@ function okwFeatures(D){
   const usePic=async file=>{const buf=await file.arrayBuffer(),txt=pngText(buf,'okw-bounds');
    if(!txt){st.textContent=`${file.name} has no position inside it. Pick the "… lidar picture.png" that lidar_picture.py made.`;return}
    const m=JSON.parse(txt),bb=L.latLngBounds([[m.south,m.west],[m.north,m.east]]);
+   // wrong-course guard (owner, Dec 8 2026: the open window starts in the last folder used, e.g. Cherokee Hills' while
+   // on Falconhead): judged by the course's own place (its pin or any hole point), not the map view; refused, not loaded
+   const here=[[c.la,c.lo],...Object.values(D.R||{}).flat()].filter(p=>p&&isFinite(p[0])&&isFinite(p[1]));
+   if(here.length&&!here.some(p=>bb.pad(0.1).contains([p[0],p[1]]))){
+    const mi=L.latLng(c.la,c.lo).distanceTo(bb.getCenter())/1609.34;
+    st.textContent=`NOT LOADED: ${file.name} is from another place (about ${mi<10?mi.toFixed(1):Math.round(mi)} miles from ${c.n}). Click LIDAR picture and pick ${c.n}'s "… lidar picture.png".`;return}
    if(pic)map.removeLayer(pic);pic=L.imageOverlay(URL.createObjectURL(new Blob([buf],{type:'image/png'})),bb,{pane:'lidpic',interactive:false}).addTo(map);
    pb.setAttribute('aria-pressed','true');pb.textContent='LIDAR picture on';
    let ps=null;try{ps=JSON.parse(pngText(buf,'okw-photoshift')||'null')}catch{}
@@ -610,13 +616,21 @@ function okwFeatures(D){
   const out=['<?xml version="1.0" encoding="UTF-8"?>','<osm version="0.6" upload="never" generator="Oklahoma Course Workshop (for TGC)">',...(bnd?[bnd]:[]),...nodes];
   for(const [refs,tags] of ways){id--;out.push(`  <way id="${id}" visible="true">`,...refs.map(r=>`    <nd ref="${r}"/>`),...Object.entries(tags).map(([k,v])=>`    <tag k="${q(k)}" v="${q(v)}"/>`),'  </way>')}
   return {text:out.concat('</osm>').join('\n')+'\n',holes:D.card.filter(h=>D.R[h.n]?.length>=2).length}};
+ // wrong-name guard (owner, Dec 8 2026): the Save window opens in the last folder used, and Eagle Crest's shapes were
+ // saved over Cherokee Hills' "tgc.osm" unnoticed (its prep then read 0%). A picked name that isn't this course's is
+ // held, not written; Save for TGC again within 20 s saves over it anyway (two clicks, no pop-up).
+ let tgcHold=null;
  $b('ftgc').onclick=async()=>{const {text,holes}=xml(),what=`${holes} hole${holes==1?'':'s'}`+(F.length?`, ${count()}`:'');
   if(!holes&&!F.length){st.textContent='Nothing to save yet.';return}
   const tail='In TGC Designer Tools, pick it in Local OSM File (Load OSM tab).';
   // own Save as id so the browser remembers his HD Courses course folder apart from the OSM-upload folder
   if(window.showSaveFilePicker){let fh;
-   try{fh=await showSaveFilePicker({id:'okw-tgc-export',suggestedName:`${slug} tgc.osm`,types:[{description:'OpenStreetMap file',accept:{'application/xml':['.osm']}}]})}
-   catch(e){if(e.name=='AbortError'){st.textContent='Save cancelled; nothing was saved.';return}fh=null}
+   if(tgcHold&&Date.now()-tgcHold.t<20000){fh=tgcHold.fh;tgcHold=null}
+   else{tgcHold=null;
+    try{fh=await showSaveFilePicker({id:'okw-tgc-export',suggestedName:`${slug} tgc.osm`,types:[{description:'OpenStreetMap file',accept:{'application/xml':['.osm']}}]})}
+    catch(e){if(e.name=='AbortError'){st.textContent='Save cancelled; nothing was saved.';return}fh=null}
+    if(fh&&!fh.name.toLowerCase().startsWith(slug.toLowerCase())){tgcHold={fh,t:Date.now()};
+     st.textContent=`NOT SAVED: you picked "${fh.name}", but this is ${c.n} (its file is "${slug} tgc.osm"). Check you are in ${c.n}'s folder. To save over "${fh.name}" anyway, click Save for TGC again within 20 seconds.`;return}}
    if(fh){try{const w=await fh.createWritable();await w.write(text);await w.close();st.textContent=`Saved ${fh.name} (${what}). ${tail}`;return}catch{st.textContent="Couldn't save there; saving to your Downloads instead."}}}
   fileout(`${slug} tgc.osm`,text,'application/xml');st.textContent=`Saved ${slug} tgc.osm (${what}) to your Downloads. ${tail}`};
  // once (owner, Nov 24 2026, "too many points"): shapes now keep only his clicked dots (s 3). Ones saved already
