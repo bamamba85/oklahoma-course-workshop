@@ -304,7 +304,8 @@ function scorecard(c){if(!c.holes.length)return `<p>No hole-by-hole card has bee
  // nn: the names of the two nines of an 18 made from two named nines (e.g. Heritage/Legends), shown above each nine's columns
  const nn=H.length==18&&Array.isArray(c.nn)&&c.nn.length==2?`<tr class="nines"><td></td>${c.nn.map(n=>`<th scope="colgroup" colspan="10">${esc(n)}</th>`).join('')}<td></td></tr>`:'';
  return `<div class="sw"><table><thead>${nn}<tr><th scope="col">Hole</th>${cols.map(x=>`<th scope="col">${x.h?x.h[0]:x.t}</th>`).join('')}</tr></thead><tbody>${c.tees.map((t,i)=>[t,i]).reverse().map(([t,i])=>row(t,h=>h[3][i],1,tlab(c.tc&&c.tc[i],t))).join('')}${row('Par',h=>h[1],1)}${row(H.some(h=>h[4])?"Men's handicap":'Handicap',h=>h[2])}${H.some(h=>h[4])?row("Women's handicap",h=>h[4]):''}</tbody></table></div>`}
-// The Game tab: the owner's PGA Tour 2K25 designer settings, from his workbook (import_game_settings.py).
+// The Game tab: the owner's PGA Tour 2K25 designer settings (data/my_settings.json + his newest .course files,
+// import_game_settings.py; the workbook was retired Dec 9 2026, edits come in through db_sync.py).
 // Panels follow the game's own menus and labels, scorecard-style: Fairway, Green, Rough on the left; Bunker, Environment on the right.
 // Every value can be edited; edits stay in this browser (localStorage 'okw-game', never 'okw') and download as a CSV row
 // laid out like the owner's "Details 25" sheet (column A name, settings in C to V, theme in W), ready to paste in.
@@ -456,9 +457,9 @@ function game(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{},val=k
  <div class="gt"><button type="button" class="btn" id="gdl">Download Game Setting (CSV)</button>${PC&&!window.OKW_PREVIEW&&'DecompressionStream' in window?`<button type="button" class="btn" id="grc" title="Fill the boxes from this course's 2K25 file (.course)">Read course</button>${canDir?'<button type="button" class="btn" id="gcf"></button>':''}`:''}<button type="button" class="btn" id="grs" hidden>Undo my edits</button><span id="gst" role="status"></span></div>
  <div class="grq" id="grq" role="status" hidden></div>
  <div class="gc"><div>${col(['th','fw','gr','tm','al'])}</div><div>${col(['ro','bu','te','li','pa'])}</div></div>
- <p class="gn">${g.from=='tool'?`These are the TGC tool's starting settings, read from your LIDAR Done file${g.file?` (${esc(g.file)})`:''}. Texture 0 means the theme's own texture. Change them as you build, then ask Claude to put your settings in Details 25.`:g.set&&g.set.length?`Settings from the 2K25 course designer${g.src?`, read from ${esc(g.src[0])} (saved ${fday(String(g.src[1]).length==10?g.src[1]+' 12:00':g.src[1])}) and your workbook`:''}. Textures are the slot numbers in each picker.`:'No 2K25 settings recorded yet. Type yours in.'} Changes save in this browser only. The CSV row lines up with your Details 25 sheet, so it pastes straight in.</p>`}
+ <p class="gn">${g.from=='tool'?`These are the TGC tool's starting settings, read from your LIDAR Done file${g.file?` (${esc(g.file)})`:''}. Texture 0 means the theme's own texture. Change them as you build; changes here or in your Access database go into the guide at the next rebuild.`:g.set&&g.set.length?`Settings from the 2K25 course designer${g.src?`, read from ${esc(g.src[0])} (saved ${fday(String(g.src[1]).length==10?g.src[1]+' 12:00':g.src[1])}) and your own settings`:''}. Textures are the slot numbers in each picker.`:'No 2K25 settings recorded yet. Type yours in.'} Changes save in this browser and sync to your other devices; the next rebuild (or Sync now in your Access database) takes them into the guide. The CSV row has every value on one line.</p>`}
 // The printed build sheet's 2K25 block (owner, Nov 8 2026): every game setting as plain text, values as the Game tab
-// shows them in this browser (✱ = changed here, not yet in the workbook); blank lines to write on when there's none.
+// shows them in this browser (✱ = changed here, not yet in the guide); blank lines to write on when there's none.
 // Dec 3 2026: same boxes and order as the Game tab's panels (gfields), then path slots and paths.
 const GPRINT=[...GS.filter(s=>!['pa','al'].includes(s[1])).map(s=>[s[0],gfields(s).map(k=>[k=='Theme'?'':glab(k),k])]),
  ['Slots',[1,2,3,4,5].map(i=>[CIRC[i],'Path Slot '+i])],['Paths',PKINDS.map(([k,s])=>[s,'='+k])],
@@ -697,7 +698,7 @@ function gprint(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{};let
  const pub={you:'Published by Oklahoma Course Workshop',others:'Published by another designer'}[g.pub]||'Not published yet';
  const rows=GPRINT.map(([t,fs])=>`<dt>${t}</dt><dd>${fs.map(([l,k])=>`<span>${l?esc(l)+' ':''}<b>${v(k)}</b></span>`).join('')}</dd>`).join('');
  const tg=c.tgc?`<p class="pgtgc">TGC hole name filter: <b>${esc(c.tgc.f||'none yet')}</b>${c.tgc.st=='ready'?'':` (${TGCST[c.tgc.st].toLowerCase()} first)`}</p>`:'';
- return `<h2>PGA Tour 2K25 settings</h2><p class="pgpub">${pub}</p>${tg}<dl class="pg">${rows}</dl>${ed?'<p class="pgnote">✱ changed in this browser, not yet in your workbook</p>':''}`}
+ return `<h2>PGA Tour 2K25 settings</h2><p class="pgpub">${pub}</p>${tg}<dl class="pg">${rows}</dl>${ed?'<p class="pgnote">✱ changed in this browser, not yet in the guide</p>':''}`}
 // The Game tab's build picture full screen, on the page (owner, Nov 19 2026: opening the image itself left the page,
 // and Back reloaded it on the Hole map tab). × / Esc / Back (a history entry of its own) close it; a click or tap
 // switches between fit-to-screen and full size, and pinch zoom works too.
