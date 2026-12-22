@@ -475,12 +475,55 @@ function osmPick(c,ws,nums,start){const known=new Map((c.osm?.h||[]).map(h=>[h[0
  for(const w of ws){let n=known.get(w.id);if(n==null){if(c.osm&&!(w.ts>c.osm.at))continue;n=w.n}if(!nums.includes(n))continue;
   const d=d2(start(n)||[c.la,c.lo],w.g[0]);if(!got[n]||d<got[n].d)got[n]={g:w.g,d}}
  return Object.fromEntries(Object.entries(got).map(([n,x])=>[n,x.g]))}
+// Check my map (owner, Dec 22 2026: checks without Claude): is a course's tracing ready for Full OSM? H: {hole: [[lat,lng],...]},
+// S: [{k,g:[[lat,lng],...],t}]. The same check as Build Kit/map_check.py (used by Update Guide): change both together.
+function mapCheck(c,H,S){const R=6378137,mc=p=>[p[1]*Math.PI/180*R,R*Math.log(Math.tan(Math.PI/4+p[0]*Math.PI/360))],
+  seg=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L)):0;return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)},
+  ed=r=>r.map((a,i)=>[a,r[(i+1)%r.length]]),ins=(p,r)=>ed(r).reduce((o,[a,b])=>(a[1]>p[1])!=(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0]?!o:o,false),
+  away=(p,r)=>ins(p,r)?0:Math.min(...ed(r).map(([a,b])=>seg(p,a,b))),
+  line=(p,x)=>Math.min(...x.slice(1).map((b,i)=>seg(p,x[i],b))),
+  along=x=>{const d=x.slice(1).map((b,i)=>Math.hypot(b[0]-x[i][0],b[1]-x[i][1])),T=d.reduce((a,b)=>a+b,0),o=[x[0]];let i=0,s=0;
+   for(let k=1;k<20;k++){const w=T*k/20;while(i<d.length-1&&s+d[i]<w)s+=d[i++];const t=d[i]?(w-s)/d[i]:0;o.push([x[i][0]+t*(x[i+1][0]-x[i][0]),x[i][1]+t*(x[i+1][1]-x[i][1])])}return [...o,x.at(-1)]},
+  rng=ns=>{const o=[];for(let i=0;i<ns.length;){let j=i;while(j+1<ns.length&&ns[j+1]==ns[j]+1)j++;o.push(j-i>=2?`${ns[i]}–${ns[j]}`:ns.slice(i,j+1).join(', '));i=j+1}return o.join(', ')},
+  card=new Map(c.holes.map(h=>[+h[0],h])),want=c.h||card.size||18,X=new Map(Object.entries(H).filter(([,g])=>g?.length>1).map(([n,g])=>[+n,g.map(mc)]).sort((a,b)=>a[0]-b[0]));
+ if(!X.size)return {ready:false,missing:['No holes placed.'],far:[],n:{}};
+ const lat=Object.values(H).find(g=>g?.length>1)[0][0],yd=y=>y/1.0936/Math.cos(lat*Math.PI/180);
+ // a shape counts when its middle is by one of the holes (a shape numbered with ref: by that hole)
+ const mine=S.filter(f=>f.g.length>2).map(f=>({k:f.k,x:f.g.map(mc),ref:parseInt(f.t?.ref)})).filter(f=>{const xs=f.x.map(p=>p[0]),ys=f.x.map(p=>p[1]),m=[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2];
+  if(f.ref&&['green','tee','fairway'].includes(f.k)&&X.has(f.ref)&&line(m,X.get(f.ref))<300)return true;return [...X.values()].some(x=>line(m,x)<90)}),
+  of=k=>mine.filter(f=>f.k==k).map(f=>f.x),G=of('green'),W=of('fairway'),long=[...card.values()].filter(h=>h[1]>=4).map(h=>+h[0]),all=[...X],
+  miss=Array.from({length:want},(_,i)=>i+1).filter(n=>!X.has(n)),nog=all.filter(([,x])=>!G.some(g=>away(x.at(-1),g)<=yd(30))).map(x=>x[0]),
+  nof=all.filter(([n,x])=>long.includes(n)&&!along(x).some(p=>W.some(w=>away(p,w)<=yd(10)))).map(x=>x[0]),out=[],s=a=>a.length>1?'s':'';
+ if(miss.length)out.push(`Hole${s(miss)} ${rng(miss)} not placed.`);if(nog.length)out.push(`No green at the end of hole${s(nog)} ${rng(nog)}.`);
+ if(nof.length)out.push(`No fairway on hole${s(nof)} ${rng(nof)} (par 4s and 5s need one).`);
+ const full=!miss.length&&G.length>=want&&(long.length?W.length>=long.length:W.length+of('bunker').length>0);
+ if(!out.length&&!full)out.push(G.length<want?`${G.length} greens for ${want} holes: the guide counts one for each hole.`:long.length?`${W.length} fairways for ${long.length} par 4s and 5s: the guide counts one for each.`:'No fairway or bunker anywhere.');
+ const len=g=>g.slice(1).reduce((t,b,i)=>t+Math.hypot((b[1]-g[i][1])*111320*Math.cos((b[0]+g[i][0])*Math.PI/360),(b[0]-g[i][0])*110574),0)*1.0936,
+  dif=all.map(([n])=>[n,Math.max(0,...(card.get(n)?.[3]||[]).filter(Boolean))]).filter(x=>x[1]).map(([n,y])=>[n,Math.round(len(H[n])-y)]),far=dif.filter(x=>Math.abs(x[1])>15),
+  avg=dif.reduce((t,x)=>t+Math.abs(x[1]),0)/(dif.length||1);
+ // another course's holes, or numbered wrong (Cedar Valley Augusta's file held International's hole lines, Dec 22 2026)
+ if(dif.length>=6&&avg>70)out.unshift(`The holes don't match the scorecard: ${Math.round(avg)} yards off on average. They may be another course's holes, or numbered wrong.`);
+ return {ready:full&&!out.length,missing:out,far,n:{holes:X.size,greens:G.length,fairways:W.length,tees:of('tee').length,bunkers:of('bunker').length}}}
+// its answer in words (HTML); what: 'Your tracing' / "The guide's map"; next: said after a pass
+const mapSays=(r,what,next)=>`<b class="${r.ready?'okm':'bad'}">${r.ready?'Ready for Full OSM ✓':'Not ready for Full OSM.'}</b> `+(r.missing.length?r.missing.map(esc).join(' ')+' ':'')
+ +(r.n.holes?`${what}: ${Object.entries(r.n).map(([k,v])=>`${v} ${v==1?k.slice(0,-1):k}`).join(', ')}.`:'')
+ +(r.far.length?` More than 15 yards off the card (your call): ${r.far.map(([n,d])=>`hole ${n} ${d>0?'+':'−'}${Math.abs(d)}`).join(', ')}.`:'')+(r.ready&&next?' '+next:'');
+// the course page's button: this device's tracing, or the guide's own map when nothing is traced here
+async function mapCheckPage(c){const st=$('osmst'),b=$('mapck');st.hidden=false;b.disabled=true;st.textContent='Checking…';
+ try{const t=await TRACE.get(c.s);
+  if(t?.f?.length)st.innerHTML=mapSays(mapCheck(c,t.h||{},t.f),'Your tracing','To put it in the guide: Save for TGC in the Map Editor, then drop the file on Update Guide on your PC.');
+  else{const g=c.gj?await fetch(`files/geojson/${c.s}.geojson`).then(r=>{if(!r.ok)throw 0;return r.json()}):{features:[]},H={},S=[],sw=q=>[q[1],q[0]];
+   for(const f of g.features){const p=f.properties,o=f.geometry;if(p.kind=='hole'&&o.type=='LineString')H[parseInt(p.ref)]=o.coordinates.map(sw);else if(o.type=='Polygon')S.push({k:p.kind,g:o.coordinates[0].slice(0,-1).map(sw),t:p})}
+   st.innerHTML='No shapes traced on this device, so this is the map in the guide now. '+mapSays(mapCheck(c,H,S),"The guide's map")}}
+ catch(e){st.textContent=typeof e=='string'?e:"Couldn't check the map. Reload the page and try again."}finally{b.disabled=false}}
 async function osmCheck(c){const st=$('osmst'),b=$('osmck'),day=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}),rng=ns=>{const o=[];for(let i=0;i<ns.length;){let j=i;while(j+1<ns.length&&ns[j+1]==ns[j]+1)j++;o.push(j-i>=2?`${ns[i]}–${ns[j]}`:ns.slice(i,j+1).join(', '));i=j+1}return o.join(', ')},
   list=a=>rng([...new Set(a.map(x=>x.n).filter(n=>n!=null))].sort((x,y)=>x-y)),s=a=>a.length>1?'s':'';
  st.hidden=false;if(window.OKW_PREVIEW){st.textContent="The OpenStreetMap check can't reach OpenStreetMap from this preview. It works on the website and the local test site.";return}
  b.disabled=true;st.textContent='Checking OpenStreetMap… (this can take up to a minute when its servers are busy)';
  try{const r=osmCompare(c,await osmHoles(c));let msg,ch=false;
-  if(!c.osm){if(!r.found.length)msg='No holes in OpenStreetMap here yet.';else{ch=true;msg=c.mapped?`This map has no record of which OpenStreetMap lines it came from, so it can't be compared. OpenStreetMap has numbered hole lines in this area: ${rng(r.found)}.`:`OpenStreetMap has numbered hole lines in this area (${rng(r.found)}) that this map doesn't use yet.`}}
+  // made with Update Guide from his own file (Dec 22 2026): no update request, it would swap his map for OpenStreetMap's
+  if(c.own)msg=`This map was made from your own map file, so there's nothing to compare. ${r.found.length?`OpenStreetMap has holes ${rng(r.found)} here too.`:'OpenStreetMap has no holes here.'}`;
+  else if(!c.osm){if(!r.found.length)msg='No holes in OpenStreetMap here yet.';else{ch=true;msg=c.mapped?`This map has no record of which OpenStreetMap lines it came from, so it can't be compared. OpenStreetMap has numbered hole lines in this area: ${rng(r.found)}.`:`OpenStreetMap has numbered hole lines in this area (${rng(r.found)}) that this map doesn't use yet.`}}
   else{const p=[];if(r.added.length)p.push(`new hole line${s(r.added)} ${list(r.added)}`);if(r.edited.length)p.push(`hole${s(r.edited)} ${list(r.edited)} changed`);if(r.removed.length)p.push(`hole${s(r.removed)} ${list(r.removed)} removed`);
    const last=[...r.added,...r.edited].map(x=>x.ts).sort().pop();
    if(p.length){ch=true;msg=`OpenStreetMap has changes: ${p.join(', ')}${last?` (latest ${day(last)})`:''}.`}else msg=`Up to date: no changes to these holes in OpenStreetMap since ${day(c.osm.at)}.`}
@@ -928,7 +971,7 @@ async function kit(){
  const facts=[['Address',[c.a,c.ci,c.z].filter(Boolean).join(', ')],['Type',c.t],['Designer',c.ar],['Opened',c.yr],['Rating and slope',c.sl?`${c.ra} / ${c.sl}`:''],['Our difficulty label',c.d&&c.d+(c.dsrc=='estimate'?' (estimated: short course, no published rating)':c.dsrc?` (slope from ${c.dsrc})`:'')],['Grass',[c.fg,c.gg].filter(Boolean).join(' fairways, ')+(c.gg?' greens':'')],['Also known as',c.aka],['Ranking',c.rk],['On site',c.am.join(', ')],['Tournaments',c.ev.map(e=>e.y+' '+e.e).join('; ')]].filter(x=>x[1]);
  K.innerHTML=`<a class="back" id="back" href="index.html">← Back to courses</a><p class="crumb"><a href="index.html">All courses</a> / ${esc(c.r)} / ${esc(c.ci)}</p><h1>${esc(c.n)}</h1>
  <p class="sum">${c.st!='Active'?`<span class="lost ${c.st}">${c.st=='Unconfirmed'?'Not Confirmed':c.st}</span> `:''}${[c.h?c.h+' holes':'',c.p?'par '+c.p:'',c.y?fmt(c.y)+' yards':''].filter(Boolean).join(', ')}${c.ci?' in '+esc(c.ci):''}.</p>
- <div class="acts"><button class="btn go" onclick="print()">Print build sheet</button>${PC?sclink(c,'btn','Download scorecard'):''}${PC&&c.img?`<a class="btn" href="img/holes/${c.s}.jpg" download="${esc(c.n.replace(/[\\/:*?"<>|]/g,''))} course preview.jpg">Download Course Preview</a>`:''}${!PHONE&&c.la&&!c.md&&['Aerial only','None','Partial hole map'].includes(c.lay)?`<a class="btn" href="draw.html?c=${c.s}">Draw hole map</a>`:!PHONE&&c.la?`<a class="btn" href="draw.html?c=${c.s}" title="Open the hole editor to fix this course's greens, fairways, tees, bunkers, paths and water for your own TGC file (Open .osm file or Load from OSM, then Save for TGC)">Edit shapes</a>`:''}${PC&&c.ob?'<button class="btn" id="osmck" type="button">Check OpenStreetMap</button>':''}${c.lidar.length?`<a class="btn" href="#lidar">Point cloud files, EPSG ${c.pe}</a>`:''}</div>${PC&&c.ob?'<p class="osmst" id="osmst" role="status" hidden></p>':''}
+ <div class="acts"><button class="btn go" onclick="print()">Print build sheet</button>${PC?sclink(c,'btn','Download scorecard'):''}${PC&&c.img?`<a class="btn" href="img/holes/${c.s}.jpg" download="${esc(c.n.replace(/[\\/:*?"<>|]/g,''))} course preview.jpg">Download Course Preview</a>`:''}${!PHONE&&c.la&&!c.md&&['Aerial only','None','Partial hole map'].includes(c.lay)?`<a class="btn" href="draw.html?c=${c.s}">Draw hole map</a>`:!PHONE&&c.la?`<a class="btn" href="draw.html?c=${c.s}" title="Open the hole editor to fix this course's greens, fairways, tees, bunkers, paths and water for your own TGC file (Open .osm file or Load from OSM, then Save for TGC)">Edit shapes</a>`:''}${!PHONE&&c.la&&!c.md?'<button class="btn" id="mapck" type="button" title="Is the tracing on this device ready for Full OSM?">Check my map</button>':''}${PC&&c.ob?'<button class="btn" id="osmck" type="button">Check OpenStreetMap</button>':''}${c.lidar.length?`<a class="btn" href="#lidar">Point cloud files, EPSG ${c.pe}</a>`:''}</div><p class="osmst" id="osmst" role="status" hidden></p>
  <div class="lead"><figure class="view"><div class="vt">${c.img?`<button aria-pressed="true" data-v="holes">Hole map</button><button aria-pressed="false" data-v="aerial">Clean aerial</button>${c.pin?'<button aria-pressed="false" data-v="pin">Satellite pin</button>':''}`:'<button aria-pressed="true" data-v="none">Aerial</button>'}<button aria-pressed="false" data-v="game">Game</button></div><div id="vg" hidden role="region" aria-label="PGA Tour 2K25 settings for ${esc(c.n)}">${game(c)}</div>${c.img?`<img id="vi" width="1200" height="900" src="img/holes/${c.s}.jpg" alt="Aerial of ${esc(c.n)} with mapped holes"><div id="vh" hidden role="region" aria-label="Zoomable hole map of ${esc(c.n)}"></div>${c.pin?`<div id="vf" hidden role="region" aria-label="Satellite map with the pin for ${esc(c.n)}"></div>`:''}<figcaption><span id="vc">${c.lay=='Traced hole map'?`${c.mapped} holes traced by hand on this aerial. Routes are approximate; check them against the course before building.`:c.mapped?`${c.mapped} numbered tees mapped. White lines are hole routes; shaded areas are fairways, greens, tees and bunkers.`:'No hole routes mapped here yet, so this is the plain aerial.'}${c.size?` Area shown is about ${c.size[0]} by ${c.size[1]} km.`:''}${c.geo?' Location comes from the street address and may be off.':''}<span id="vz" hidden> ${PC?'Click the map, then scroll to zoom; drag to move.':'Drag with one finger to move the map; pinch to zoom. Scroll the page outside the map.'}</span></span>${c.pin?`<span id="vp" hidden>Satellite map centered on this course's Google Earth pin. Click the flag or this link: <a href="${earth}" target="_blank" rel="noopener">Open the pin in Google Earth</a></span>`:''}</figcaption>`:'<div class="none" id="vn">No location on record, so there is no aerial for this course.</div>'}</figure>
  <aside class="rail"><h2>What's ready</h2><ul class="check">
  ${ck(c.card=='Full'?'y':c.card=='None'?'n':'p','Scorecard',c.card=='Full'?`Hole by hole, ${c.csrc=='OpenGolfAPI'?'database record':c.csrc.toLowerCase()+' source'}`:c.card)}
@@ -963,7 +1006,7 @@ async function kit(){
  // Back returns to the list as it was: browser history when we came from it, otherwise the saved search.
  // Go back (keeping the list's search and scroll) only when the page before was the home page, never the hole editor.
  $('back').onclick=e=>{try{const r=new URL(document.referrer);if(r.origin===location.origin&&/(\/|index\.html|home\.html)$/.test(r.pathname)&&history.length>1){e.preventDefault();history.back()}}catch{}};
- if(PC&&c.ob)$('osmck').onclick=()=>osmCheck(c);
+ if(PC&&c.ob)$('osmck').onclick=()=>osmCheck(c);if($('mapck'))$('mapck').onclick=()=>mapCheckPage(c);
  if($('lidck'))$('lidck').onclick=()=>lidarCheck(c);
  $('bs').value=me.st||'';$('bn').value=me.note||'';$('bl').value=me.loc||'';
  // status, local area (Dec 9 2026) and notes save together; any other field in the entry is kept, and an empty entry goes

@@ -120,6 +120,8 @@
  $('dunb').onclick=()=>{const p=cur();if(p.length>2){p.splice(p.length-2,1);save();render()}else st.textContent=`Hole ${sel} has no bends.`};
  let armed=0;$('dclr').onclick=()=>{if(!cur().length)return;if(!armed){armed=setTimeout(()=>{armed=0;$('dclr').textContent='Clear hole'},4000);$('dclr').textContent=`Click again to clear hole ${sel}`;return}
   clearTimeout(armed);armed=0;$('dclr').textContent='Clear hole';delete R[sel];save();render()};
+ // Check my map (owner, Dec 22 2026): ready for Full OSM? mapCheck() in app.js, the same check Update Guide makes
+ $('dcheck').onclick=()=>{const f=mine.f||[];st.innerHTML='<span>'+(f.length?mapSays(mapCheck(c,R,f),'Your tracing','Save for TGC, then drop the file on Update Guide on your PC.'):'<b class="bad">No shapes here yet.</b> Load from OSM brings in the greens and fairways OpenStreetMap has; then trace what is missing.')+'</span>'};
  // each hole's name in Save for TGC, at a club with several courses ("Club – Course") or next to another course's holes
  // (c.tgc): "Course 1", the TGC hole name filter text, so TGC Designer Tools and update_hole_map.py pick the right holes
  const sub=c.n.includes(' – ')?c.n.split(' – ').slice(1).join(' – '):'',pre=c.tgc?.f||sub;
