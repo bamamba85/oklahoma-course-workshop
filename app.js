@@ -4,7 +4,7 @@ const fmt=n=>n==null?'':Number(n).toLocaleString('en-US');
 const PHONE=matchMedia('(hover:none)').matches&&Math.min(screen.width,screen.height)<600;
 const store={get(){try{return JSON.parse(localStorage.getItem('okw')||'{}')}catch{return {}}},set(v){try{localStorage.setItem('okw',JSON.stringify(v))}catch{}}};
 // Sync with GitHub (owner, Nov 19 2026): his progress ('okw' statuses/notes, 'okw-game' 2K25 changes, 'okw-trace' drawn
-// routes) syncs to progress.json in his PRIVATE repository (default bamamba85/okw-progress) using a fine-grained key he
+// routes) syncs to files in his PRIVATE repository (default bamamba85/okw-progress) using a fine-grained key he
 // pastes once on each of his devices. The key stays in this browser ('okw-sync'), never in backups or the site's code.
 // Without a key nothing is sent anywhere and the guide works as before. Every course's entry in each store merges on its
 // own: unchanged here -> GitHub's copy; changed only here -> ours; changed in both places -> the newer edit wins (edit
@@ -13,6 +13,11 @@ const store={get(){try{return JSON.parse(localStorage.getItem('okw')||'{}')}catc
 // 2K25 changes): an answer that isn't a whole progress file stops the sync (whole()); most of a list going missing at once
 // is never taken as his deletions (lost()); a list this browser has no room for keeps its old edit times and last-synced
 // copy, so its old version can't be sent back as new (phones had been returning old tracing).
+// Dec 22 2026 (owner: one file per traced course): tracing syncs to traces/<slug>.json in the same repository, {v,s,t: edit
+// time,device,e: the entry}, so a change sends one course and a bad file stops one course. 'okw-sync-tr' remembers, per course,
+// the GitHub file (sha) that holds the same tracing as this browser's record of time t; those aren't downloaded again. The
+// tracing still in progress.json (t) is from pages before this: it is read, since a device on an old page may still send edits
+// there, and passed on untouched, never added to. It can be emptied (t:{}) once all his devices have the new page.
 // Traced courses (the Map Editor's holes and shapes) live in the browser's bigger storage, IndexedDB 'okw-trace', one record
 // per course: {j: the entry as text, t: its edit time} (Dec 22 2026: as one text in localStorage they had filled 99.9% of the
 // ~5 million characters a site gets there, and phones couldn't hold them at all). An old localStorage copy is moved over once
@@ -62,7 +67,7 @@ const TRACE=(()=>{const LS='okw-trace',WIP='okw-trace-wip|',MARK='okw-trace-db',
  // records from GitHub: each goes in only if the one here is still what the sync compared, so an edit made meanwhile stays
  async function take(L){if(!L.length)return 0;try{const o=await use(d=>tx(d,'readwrite',(st,o)=>{o.n=0;for(const x of L){const g=st.get(x.s);g.onsuccess=()=>{const c=g.result;if(c?.j===x.was?.j&&c?.t===x.was?.t){put(st,x.s,x.j,x.t);o.n++}}}}));return o.n}catch{return 0}}
  return {recs,all,get,set,take,ready,shapes,risky:()=>atRisk>0}})();
-const SYNC=(()=>{const K={okw:'p','okw-game':'g'},KT={...K,'okw-trace':'t'},CFG='okw-sync',TS='okw-sync-ts',BASE='okw-sync-base',LAST='okw-sync-last',API='https://api.github.com/repos/',FILE='progress.json';
+const SYNC=(()=>{const K={okw:'p','okw-game':'g'},PRE='okw-trace|',KN='okw-sync-tr',DIR='traces',CFG='okw-sync',TS='okw-sync-ts',BASE='okw-sync-base',LAST='okw-sync-last',API='https://api.github.com/repos/',FILE='progress.json';
  const orig=Storage.prototype.setItem,J=x=>x===undefined?undefined:JSON.stringify(x);
  const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch{return d}},wr=(k,v)=>{try{orig.call(localStorage,k,JSON.stringify(v));return true}catch{return false}};
  const cfg=()=>{const c=rd(CFG,null);return c&&c.key&&c.repo?c:null};
@@ -80,7 +85,7 @@ const SYNC=(()=>{const K={okw:'p','okw-game':'g'},KT={...K,'okw-trace':'t'},CFG=
  const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
  const hdr=(c,raw)=>({Authorization:'Bearer '+c.key,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
  const say=(ok,msg)=>{wr(LAST,{at:Date.now(),ok,msg});dispatchEvent(new CustomEvent('okw-sync-status'))};
- const why=r=>r.status==401?'GitHub refused the key (expired or deleted). Make a new key and connect again.':r.status==403?'The key isn\'t allowed to change this repository. Check its Contents permission is Read and write.':r.status==404?'Can\'t find the repository, or the key can\'t see it.':'GitHub answered '+r.status+'.';
+ const why=r=>r.status==429||(r.status==403&&(r.headers.get('retry-after')||r.headers.get('x-ratelimit-remaining')==='0'))?'GitHub asked to slow down; will try again.':r.status==401?'GitHub refused the key (expired or deleted). Make a new key and connect again.':r.status==403?'The key isn\'t allowed to change this repository. Check its Contents permission is Read and write.':r.status==404?'Can\'t find the repository, or the key can\'t see it.':'GitHub answered '+r.status+'.';
  const obj=x=>!!x&&typeof x=='object'&&!Array.isArray(x),whole=d=>obj(d)&&d.v===1&&['p','g','t','ts'].every(k=>obj(d[k]));
  const BAD='GitHub\'s answer was incomplete, so nothing was changed; will try again.';
  // entries that were in the last-synced copy (B) and are gone from X: three or more and at least half = a fault, not his deletions
@@ -90,34 +95,62 @@ const SYNC=(()=>{const K={okw:'p','okw-game':'g'},KT={...K,'okw-trace':'t'},CFG=
   if(!r.ok)throw why(r);const m=await r.json();
   let txt;if(m.content&&m.encoding=='base64')txt=b64d(m.content);else{const f=await fetch(u,{headers:hdr(c,true),cache:'no-store'});if(!f.ok)throw why(f);txt=await f.text()}
   let data=null;try{data=JSON.parse(txt)}catch{}if(!whole(data))throw BAD;return {data,sha:m.sha}}
- function merge(R,T){const t0=rd(TS,{}),base=R?rd(BASE,{}):{},ts={...t0,...Object.fromEntries(Object.entries(T).map(([s,r])=>['okw-trace|'+s,r.t]))},rts=R?.ts||{},out={v:1,ts:{}},nts={...t0},full=[],take=[];let localChanged=false;  // no file on GitHub yet: nothing to compare with
-  for(const [k,code] of Object.entries(KT)){const L=code=='t'?Object.fromEntries(Object.entries(T).map(([s,r])=>[s,JSON.parse(r.j)])):rd(k,{}),Rm=R?.[code]||{},M={};let B=base[code]||{};if(lost(L,B)||lost(Rm,B))B={};
+ function merge(R){const t0=rd(TS,{}),base=R?rd(BASE,{}):{},rts=R?.ts||{},out={v:1,ts:{},t:R?.t||{}},nts={...t0},full=[];let localChanged=false;  // no file on GitHub yet: nothing to compare with
+  for(const id in rts)if(id.startsWith(PRE))out.ts[id]=rts[id];
+  for(const [k,code] of Object.entries(K)){const L=rd(k,{}),Rm=R?.[code]||{},M={};let B=base[code]||{};if(lost(L,B)||lost(Rm,B))B={};
    for(const s of new Set([...Object.keys(L),...Object.keys(Rm),...Object.keys(B)])){const id=k+'|'+s,l=J(L[s]),r=J(Rm[s]),b=J(B[s]);
-    let mine=l===r||r===b||(l!==b&&(ts[id]||0)>=(rts[id]||0)),t=mine?(l===r?Math.max(ts[id]||0,rts[id]||0):ts[id]||rts[id]):rts[id];
-    // tracing whose edit times tie (Dec 22 2026: phones that had no room kept old copies under the new time, and every device
-    // sent its own back, so Bailey Ranch flipped between Nov 25 and Dec 5): the newer date saved inside the course wins, and
-    // GitHub's copy stays when those match too. Under a second apart counts as a tie (the blank-copy rule below adds 1 ms).
-    if(code=='t'&&l&&r&&l!==r&&Math.abs((ts[id]||0)-(rts[id]||0))<1000){mine=(L[s].at||'')>(Rm[s].at||'');t=Math.max(ts[id]||0,rts[id]||0)}
-    // tracing with no shapes at all never beats a traced copy, whatever its time: it comes from a page that opened empty
-    if(code=='t'&&l&&r){const a=TRACE.shapes(L[s]),z=TRACE.shapes(Rm[s]);if((a>=5&&!z)||(z>=5&&!a)){mine=a>=5;t=Math.max(ts[id]||0,rts[id]||0)+1}}
+    const mine=l===r||r===b||(l!==b&&(t0[id]||0)>=(rts[id]||0)),t=mine?(l===r?Math.max(t0[id]||0,rts[id]||0):t0[id]||rts[id]):rts[id];
     const v=mine?L[s]:Rm[s];if(v!==undefined)M[s]=v;if(t)out.ts[id]=t}
-   out[code]=M;if(code=='t'){for(const s of new Set([...Object.keys(L),...Object.keys(M)]))if(J(M[s])!==J(L[s]))take.push({s,j:J(M[s]),t:out.ts[k+'|'+s]||0,was:T[s]});continue}
+   out[code]=M;
    if(J(M)!==J(L)){if(wr(k,M))localChanged=true;else{full.push(code);continue}}
    for(const id in out.ts)if(id.startsWith(k+'|'))nts[id]=out.ts[id]}
-  wr(TS,nts);return {out,localChanged,full,take}}  // BASE is updated only once GitHub holds this copy (run)
+  wr(TS,nts);return {out,localChanged,full}}  // BASE is updated only once GitHub holds this copy (run)
+ // the newer of two copies {e: entry, t: edit time} of one course's tracing; a is this browser's (or the one winning so far)
+ function newer(a,b){if(!a||!b)return a||b;const t=Math.max(a.t,b.t);if(J(a.e)===J(b.e))return {e:a.e,t};
+  // tracing with no shapes at all never beats a traced copy, whatever its time: it comes from a page that opened empty
+  const x=TRACE.shapes(a.e),z=TRACE.shapes(b.e);if((x>=5&&!z)||(z>=5&&!x))return {e:x>=5?a.e:b.e,t:t+1};
+  // edit times that tie (Dec 22 2026: phones that had no room kept old copies under the new time, and every device sent its own
+  // back, so Bailey Ranch flipped between Nov 25 and Dec 5): the newer date saved inside the course wins, else b stays.
+  // Under a second apart counts as a tie (the rule above adds 1 ms)
+  if(Math.abs(a.t-b.t)<1000)return {e:(a.e.at||'')>(b.e.at||'')?a.e:b.e,t};
+  return a.t>b.t?a:b}
+ const put=(c,path,sha,text,msg)=>fetch(API+c.repo+'/contents/'+path,{method:'PUT',headers:{...hdr(c),'Content-Type':'application/json'},body:JSON.stringify({message:msg+' from '+(c.device||'a device')+' '+new Date().toISOString().slice(0,16).replace('T',' '),content:b64e(text),...(sha?{sha}:{})})});
+ // every course's own file; old = progress.json as read (its tracing is from older pages). Gives what changed here, whether
+ // another device saved at the same moment (go round again), and the courses whose file couldn't be read
+ async function traces(c,old){const lr=await fetch(API+c.repo+'/contents/'+DIR,{headers:hdr(c),cache:'no-store'}),F={};let changed=false,clash=false;const bad=[];
+  if(lr.status!=404){if(!lr.ok)throw why(lr);const list=await lr.json().catch(()=>null);if(!Array.isArray(list))throw BAD;
+   for(const f of list){const m=/^([a-z0-9-]+)\.json$/.exec(f.name);if(m)F[m[1]]=f}}
+  const T=await TRACE.recs(),O=old?.t||{},ots=old?.ts||{},kn=rd(KN,{});
+  const know=(s,sha,t)=>{const k=rd(KN,{});if(k[s]?.sha===sha&&k[s].t===t)return;k[s]={sha,t};wr(KN,k)};
+  for(const s of new Set([...Object.keys(T),...Object.keys(F),...Object.keys(O)])){const f=F[s],k=f&&kn[s]?.sha===f.sha?kn[s]:null;
+   const L=T[s]?{e:JSON.parse(T[s].j),t:T[s].t}:null;let R=null,mine=false;
+   if(f){if(k&&L&&L.t===k.t)R=L;  // neither side changed since the last sync
+    else if(k&&L&&L.t>k.t&&TRACE.shapes(L.e))mine=true;  // changed only here
+    else{let x=null;const r=await fetch(API+c.repo+'/git/blobs/'+f.sha,{headers:hdr(c,true),cache:'no-store'});if(!r.ok){if(r.status==404){clash=true;continue}throw why(r)}
+     const txt=await r.text();if(new TextEncoder().encode(txt).length===f.size)try{x=JSON.parse(txt)}catch{}
+     if(!(obj(x)&&x.v===1&&x.s===s&&typeof x.t=='number'&&obj(x.e))){bad.push(s);continue}R={e:x.e,t:x.t}}}
+   let W=newer(L,R);if(obj(O[s]))W=newer(W,{e:O[s],t:ots[PRE+s]||0});if(!W)continue;
+   const j=J(W.e),here=!!L&&j===J(L.e),t=here?L.t:W.t;
+   if(!here&&await TRACE.take([{s,j,t,was:T[s]}]))changed=true;
+   if(f&&!mine&&R&&j===J(R.e)){know(s,f.sha,t);continue}  // GitHub has this copy
+   const r=await put(c,DIR+'/'+s+'.json',f?.sha,JSON.stringify({v:1,s,t:W.t,device:c.device||'',e:W.e}),'Tracing '+s);
+   if(r.ok){const m=await r.json();know(s,m.content.sha,t)}else if(r.status==409||r.status==422)clash=true;else throw why(r)}
+  return {changed,clash,bad}}
  async function run(){const c=cfg();if(!c)return;if(busy){again=true;return}busy=true;clearTimeout(timer);
-  try{let changed=false,done=false;for(let i=0;i<4&&!done;i++){const {data,sha}=await pull(c);const T=await TRACE.recs(),{out,localChanged,full,take}=merge(data,T),was=rd(BASE,{});changed=(await TRACE.take(take))>0||changed||localChanged;
-    const same={p:out.p,g:out.g,t:out.t},held=()=>wr(BASE,{p:full.includes('p')?was.p:same.p,g:full.includes('g')?was.g:same.g});
-    if(data&&J({p:data.p||{},g:data.g||{},t:data.t||{}})===J(same)){held();done=true;break}  // GitHub already has it all
-    const body={message:'Progress from '+(c.device||'a device')+' '+new Date().toISOString().slice(0,16).replace('T',' '),content:b64e(JSON.stringify({...out,saved:new Date().toISOString(),device:c.device||''}))};if(sha)body.sha=sha;
-    const r=await fetch(API+c.repo+'/contents/'+FILE,{method:'PUT',headers:{...hdr(c),'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(r.ok){held();done=true;break}if(r.status==409||r.status==422)continue;  // another device saved first: pull it and merge again
-    throw why(r)}
+  let changed=false;
+  try{let done=false,bad=[];for(let i=0;i<4&&!done;i++){const {data,sha}=await pull(c),{out,localChanged,full}=merge(data),was=rd(BASE,{});changed=localChanged||changed;
+    const held=()=>wr(BASE,{p:full.includes('p')?was.p:out.p,g:full.includes('g')?was.g:out.g});
+    if(!data||J({p:data.p||{},g:data.g||{}})!==J({p:out.p,g:out.g})){  // else GitHub already has it all
+     const r=await put(c,FILE,sha,JSON.stringify({...out,saved:new Date().toISOString(),device:c.device||''}),'Progress');
+     if(r.status==409||r.status==422)continue;  // another device saved first: pull it and merge again
+     if(!r.ok)throw why(r)}
+    held();const x=await traces(c,data);changed=x.changed||changed;bad=x.bad;done=!x.clash}
    if(!done)throw 'Another device kept saving at the same time; will try again.';
-   say(true,'');if(changed)dispatchEvent(new CustomEvent('okw-synced'))}
+   if(bad.length)throw `GitHub's copy of ${bad.length} traced course${bad.length>1?'s':''} (${bad.slice(0,3).join(', ')}${bad.length>3?', …':''}) couldn't be read, so ${bad.length>1?'they were':'it was'} left alone; everything else synced.`;
+   say(true,'')}
   catch(e){say(false,typeof e=='string'?e:navigator.onLine===false?'Offline; will sync when back online.':'Couldn\'t reach GitHub; will try again.');
-   if(!(typeof e=='string'&&/key|repository/.test(e))){clearTimeout(timer);timer=setTimeout(run,60000)}}  // a key problem waits for him
-  finally{busy=false;if(again){again=false;setTimeout(run,500)}}}
+   if(!(typeof e=='string'&&/\bkey\b|repository/.test(e))){clearTimeout(timer);timer=setTimeout(run,60000)}}  // a key problem waits for him
+  finally{busy=false;if(changed)dispatchEvent(new CustomEvent('okw-synced'));if(again){again=false;setTimeout(run,500)}}}
  async function connect(key,repo,device){repo=repo.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/+$/,'');const c={key:key.trim(),repo,device};
   const r=await fetch(API+repo,{headers:hdr(c),cache:'no-store'});if(!r.ok)throw why(r);const m=await r.json();
   if(!m.private)throw 'That repository is public, so anyone could read your notes. Use a private repository.';
