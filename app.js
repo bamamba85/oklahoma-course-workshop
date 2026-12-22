@@ -138,7 +138,7 @@ const stat=(c,s)=>s[c.s]?.st||c.os||'No OSM',slbl=v=>v==='In progress'?'In Progr
 // [saved value, label, colour]: each status has its own colour, used for its bullet and its piece of the bar
 const PORDER=[['No OSM','No OSM','#93A39C'],['Partial OSM','Partial OSM','#E0A458'],['Full OSM','Full OSM','#6CC489'],['LIDAR done','LIDAR done','#B39DE8'],
  ['In progress','in progress','#F07F6C'],['Built','published','#D8BE78'],['Done by Others','by others','#8CC7E8']];
-function progress(L){const total=L.length,sv=store.get(),cnt={};L.forEach(c=>{const k=stat(c,sv);cnt[k]=(cnt[k]||0)+1});const n=k=>cnt[k]||0,b=n('Built'),o=n('Done by Others');
+function progress(L){L=L.filter(c=>!c.x);const total=L.length,sv=store.get(),cnt={};L.forEach(c=>{const k=stat(c,sv);cnt[k]=(cnt[k]||0)+1});const n=k=>cnt[k]||0,b=n('Built'),o=n('Done by Others');
  // three lines (owner, Nov 10 2026): the total beside the bar, level with the top links; then the automatic map
  // statuses; then his own build statuses, each in small type with its own coloured bullet
  const row=(lab,ks)=>{const h=PORDER.filter(([k])=>ks.includes(k)).map(([k,t,c])=>{const x=n(k);return x?`<span style="--c:${c}"><b>${x}</b> ${t}</span>`:''}).join('');
@@ -161,7 +161,8 @@ async function home(){
  const [D,M]=await Promise.all([fetch('data/index.json').then(r=>r.json()),fetch('data/map.json').then(r=>r.json())]);
  progress(D);
  // Everything first and the default (owner, Nov 10 2026); Done by Others is in the status menu, not a tab
- const T=[['Everything',c=>true],['18 holes',c=>c.h==18&&c.st!=='Inactive'],['9 holes',c=>c.h==9&&c.st!=='Inactive'],['Lost courses',c=>c.st==='Inactive']];
+ // Out of state (c.x = the state; owner, Dec 22 2026, Moundbuilders): its own tab, never in the Oklahoma tabs, map or counts
+ const T=[['Everything',c=>!c.x],['18 holes',c=>!c.x&&c.h==18&&c.st!=='Inactive'],['9 holes',c=>!c.x&&c.h==9&&c.st!=='Inactive'],['Lost courses',c=>!c.x&&c.st==='Inactive']];if(D.some(c=>c.x))T.push(['Out of state',c=>!!c.x]);
  let tab=0;
  $('tabs').innerHTML=T.map((t,i)=>`<button role="tab" data-i="${i}" aria-selected="${i==0}">${t[0]}<small></small></button>`).join('');
  let view='tier',ft='',fr='',fa='';
@@ -201,7 +202,7 @@ async function home(){
   R.sort(o=='c'?(a,b)=>a.ci.localeCompare(b.ci)||nm(a,b):o=='nz'?(a,b)=>nm(b,a):o=='y'?len(-1):o=='ys'?len(1):nm);
   const fl=fa?(LA.find(a=>a[0]==fa)||[0,fa])[1]:fr?fr+' Country':ft;   // a picked map colour says so above the list, with a way out (Dec 3 2026)
   $('ct').innerHTML=esc(R.length+(R.length==1?' course':' courses')+(q?', searching all tabs':''))+(fl?` · <b>${esc(fl)} only</b> <button type="button" class="clrf" id="clrf">Show all</button>`:'');
-  $('rows').innerHTML=R.length?R.map(c=>`<li><a data-s="${c.s}" href="course.html?c=${c.s}"><b>${esc(c.n)}${c.st=='Unconfirmed'?' <span class="nc">Not Confirmed</span>':''}</b><span class="num">${[c.p?'Par '+c.p:'',c.y?fmt(c.y)+' yds':''].filter(Boolean).join(', ')}</span><span class="m">${esc(c.ci)}${c.mx==null?', not on the map yet':''}, <span class="mine ${s[c.s]?.st?s[c.s].st.split(' ')[0]:'auto'}">${esc(slbl(stat(c,s)))}</span></span>${c.st=='Inactive'?'<span class="num"><span class="lost">Inactive</span></span>':`<span class="num tier ${c.tier}">${c.tier}</span>`}</a></li>`).join(''):'<li class="empty">No courses match. Clear the search, tap the selected map color again, or choose another tab.</li>';
+  $('rows').innerHTML=R.length?R.map(c=>`<li><a data-s="${c.s}" href="course.html?c=${c.s}"><b>${esc(c.n)}${c.st=='Unconfirmed'?' <span class="nc">Not Confirmed</span>':''}</b><span class="num">${[c.p?'Par '+c.p:'',c.y?fmt(c.y)+' yds':''].filter(Boolean).join(', ')}</span><span class="m">${esc(c.ci)}${c.mx==null&&!c.x?', not on the map yet':''}, <span class="mine ${s[c.s]?.st?s[c.s].st.split(' ')[0]:'auto'}">${esc(slbl(stat(c,s)))}</span></span>${c.st=='Inactive'?'<span class="num"><span class="lost">Inactive</span></span>':`<span class="num tier ${c.tier}">${c.tier}</span>`}</a></li>`).join(''):'<li class="empty">No courses match. Clear the search, tap the selected map color again, or choose another tab.</li>';
   const show=new Set(R.map(c=>c.s));for(const k in pins)pins[k].classList.toggle('off',!show.has(k));save()}
  // The search, tab, sort, filters and scroll position stay for this browser tab, so coming back to the list keeps them.
  const SK='okw-list';let saved=null;
@@ -227,7 +228,7 @@ async function home(){
   // Local: his OKC / Tulsa courses in their colours, every other course grey
   svg.querySelectorAll('.pin').forEach(a=>{const c=D.find(x=>x.s==a.dataset.s);a.firstChild.setAttribute('fill',lc?LC[sv[c.s]?.loc]||'#C5CEC8':rg?RC[c.r]||'#8FA096':TC[c.tier]);
    if(lc&&LC[sv[c.s]?.loc])svg.insertBefore(a,hi)});  // his local pins drawn last, so grey ones never cover them
-  const items=lc?LA.map(a=>[a[0],a[1],a[2],D.filter(c=>sv[c.s]?.loc==a[0]).length]):rg?Object.keys(RC).map(r=>[r,r+' Country',RC[r],D.filter(c=>c.r==r).length]):TK.map(t=>[t[0],t[1],TC[t[0]],D.filter(c=>c.tier==t[0]).length]),sel=lc?fa:rg?fr:ft;
+  const items=lc?LA.map(a=>[a[0],a[1],a[2],D.filter(c=>sv[c.s]?.loc==a[0]).length]):rg?Object.keys(RC).map(r=>[r,r+' Country',RC[r],D.filter(c=>c.r==r).length]):TK.map(t=>[t[0],t[1],TC[t[0]],D.filter(c=>!c.x&&c.tier==t[0]).length]),sel=lc?fa:rg?fr:ft;
   $('key').classList.toggle('tk',!rg&&!lc);  // Ready/Good/Thin: one row of three on phones
   $('key').innerHTML=items.map(i=>`<button type="button" data-k="${esc(i[0])}" aria-pressed="${sel==i[0]}" style="--c:${i[2]}">${lc?`<span>${esc(i[1])}</span>`:rg?`<span>${esc(i[0])}<span class="kc"> Country</span></span>`:`<span>${esc(i[0])}<span class="kd">: ${esc(i[1])}</span></span>`} <small>${i[3]}</small></button>`).join('')}
  $('views').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.v==view)return;view=b.dataset.v;ft=fr=fa='';[...$('views').children].forEach(x=>x.setAttribute('aria-pressed',x==b));paint();draw()};
@@ -817,28 +818,49 @@ function gprint(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{};let
 // The Game tab's build picture full screen, on the page (owner, Nov 19 2026: opening the image itself left the page,
 // and Back reloaded it on the Hole map tab). × / Esc / Back (a history entry of its own) close it; a click or tap
 // switches between fit-to-screen and full size, and pinch zoom works too.
-function bigpic(src,alt){let v=$('bpz');
+function bigpic(src,alt,back,list,at){let v=$('bpz');
  if(!v){v=document.createElement('div');v.id='bpz';v.className='bpz';v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');
-  v.innerHTML='<button type="button" class="bpzx" aria-label="Close the picture">×</button><div class="bpzs"><img alt=""></div><p class="bpzh">Click or tap to zoom · × or Back to close</p>';
+  v.innerHTML='<button type="button" class="bpzx" aria-label="Close the picture">×</button><button type="button" class="bpzn prev" aria-label="Previous picture">‹</button><button type="button" class="bpzn next" aria-label="Next picture">›</button><div class="bpzs"><img alt=""></div><p class="bpzh">Click or tap to zoom · × or Back to close</p>';
+  const step=d=>{const L=v._list;if(!L||L.length<2)return;v._i=(v._i+d+L.length)%L.length;const im=v.querySelector('img');v.classList.remove('big');im.src=L[v._i][0];im.alt=L[v._i][1]};
+  v.querySelector('.prev').onclick=()=>step(-1);v.querySelector('.next').onclick=()=>step(1);
+  addEventListener('keydown',e=>{if(v.hidden)return;if(e.key=='ArrowLeft')step(-1);if(e.key=='ArrowRight')step(1)});
   document.body.appendChild(v);
   const im=v.querySelector('img'),sc=v.querySelector('.bpzs'),hint=v.querySelector('.bpzh');
   const say=()=>hint.textContent=v.classList.contains('big')?'Drag to move · click to zoom out · × or Back to close':'Click or tap to zoom · × or Back to close';
-  // zoomed in, the mouse drags the picture around (owner, Nov 20 2026); a drag never counts as the click that zooms out.
-  // Touch already slides it with one finger, so only the mouse is handled here.
   let drag=null,moved=false;im.draggable=false;
   im.onpointerdown=e=>{if(e.pointerType!='mouse'||e.button!==0||!v.classList.contains('big'))return;
    drag={x:e.clientX,y:e.clientY,l:sc.scrollLeft,t:sc.scrollTop};moved=false;im.setPointerCapture(e.pointerId);v.classList.add('grab');e.preventDefault()};
-  im.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)moved=true;
-   sc.scrollLeft=drag.l-dx;sc.scrollTop=drag.t-dy};
+  im.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)moved=true;sc.scrollLeft=drag.l-dx;sc.scrollTop=drag.t-dy};
   im.onpointerup=im.onpointercancel=()=>{drag=null;v.classList.remove('grab')};
   im.onclick=e=>{if(moved){moved=false;return}const r=im.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;
    v.classList.toggle('big');say();if(v.classList.contains('big'))requestAnimationFrame(()=>{sc.scrollLeft=fx*im.offsetWidth-sc.clientWidth/2;sc.scrollTop=fy*im.offsetHeight-sc.clientHeight/2})};
   v.querySelector('.bpzx').onclick=()=>history.state&&history.state.bpz?history.back():shut();
   addEventListener('popstate',()=>{if(!v.hidden)shut()});
   addEventListener('keydown',e=>{if(e.key=='Escape'&&!v.hidden)v.querySelector('.bpzx').click()});
-  function shut(){v.hidden=true;v.classList.remove('big');say();document.body.classList.remove('bpzon');$('bpa')&&$('bpa').focus()}}
- const im=v.querySelector('img');im.src=src;im.alt=alt||'';v.setAttribute('aria-label',alt||'Picture');
+  function shut(){v.hidden=true;v.classList.remove('big');say();document.body.classList.remove('bpzon');v._back&&v._back.focus()}}
+ const im=v.querySelector('img');im.src=src;im.alt=alt||'';v.setAttribute('aria-label',alt||'Picture');v._back=back;
+ v._list=list||null;v._i=at||0;v.querySelectorAll('.bpzn').forEach(b=>b.hidden=!list||list.length<2);
  v.hidden=false;document.body.classList.add('bpzon');history.pushState({bpz:1},'');v.querySelector('.bpzx').focus()}
+// ---- pictures with Add / Delete (owner, Dec 22 2026: "only mine with way to add/delete", "on fantasy" too; the same code in both
+// sites' app.js). The buttons show only on his PC's local server (Build Kit\\fresh_server.py + pictures.py); visitors only see pictures.
+async function picsrv(){if(!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return false;
+ try{return (await fetch('pictures/ok',{headers:{'X-OKW':'1'}})).ok}catch{return false}}
+function picwire(box,o){let can=false,arm=-1,tm,busy=false,msg='',v='';
+ const L=()=>o.list().map(([s,a,p])=>[s+v,a,p]);
+ const draw=()=>{const l=L();box.innerHTML=(can?`<div class="pbar"><button type="button" class="btn" data-add${busy?' disabled':''}>Add pictures</button><input type="file" accept="image/*,.heic,.heif" multiple hidden><span role="status">${esc(msg)}</span></div>`:'')
+   +(l.length?`<div class="phg">${l.map(([s,a,p],i)=>`<div class="pitem"><a class="pic" href="${s}" data-i="${i}"><img src="${s}" width="${p.w[0]}" height="${p.w[1]}" alt="${esc(a)}" loading="lazy"></a>${o.cap&&p.n?`<p class="pcap">${esc(p.n)}</p>`:''}${can?`<button type="button" class="btn pdel${arm==i?' sure':''}" data-del="${i}" aria-label="Delete picture ${i+1}"${busy?' disabled':''}>${arm==i?'Click again to delete':'Delete'}</button>`:''}</div>`).join('')}</div>`:can?'<p class="muted">No pictures yet. Add some from your computer.</p>':'')};
+ const send=async(what,n,body)=>{let r,j={};try{r=await fetch(`pictures/${o.slug}/${what}?n=${encodeURIComponent(n)}`,{method:'POST',headers:{'X-OKW':'1'},body});j=await r.json()}catch{throw Error('The local server didn\'t answer. Is its window still open?')}
+  if(!r.ok)throw Error(j.error||'That didn\'t work.');o.set(j.pics);v='?t='+Date.now()};
+ box.onclick=async e=>{const a=e.target.closest('a[data-i]'),d=e.target.closest('[data-del]');
+  if(a){e.preventDefault();const l=L(),i=+a.dataset.i;return bigpic(l[i][0],l[i][1],a,l,i)}
+  if(e.target.closest('[data-add]'))return box.querySelector('input').click();
+  if(!d||busy)return;const i=+d.dataset.del;clearTimeout(tm);
+  if(arm!=i){arm=i;draw();tm=setTimeout(()=>{arm=-1;draw()},4000);return}
+  arm=-1;busy=true;const p=o.list()[i][2];try{await send('delete',o.stem(p),'x');msg='Deleted. The picture itself is kept in the course\'s "Deleted" folder.'}catch(x){msg=x.message}busy=false;draw();o.done&&o.done()};
+ box.onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;busy=true;let ok=0;const bad=[];
+  for(const [i,f] of fs.entries()){msg=`Adding ${i+1} of ${fs.length}…`;draw();try{await send('add',f.name,f);ok++}catch(x){bad.push(x.message)}}
+  busy=false;msg=[ok?`${ok} added.`:'',...bad].filter(Boolean).join(' ');draw();o.done&&o.done()};
+ draw();picsrv().then(x=>{if(x){can=true;o.can&&o.can();draw()}})}
 function gwire(c){alprune(c);const base=gbase(c),box=$('vg');
  // the slot order rule: an edge (secondary) surface must be in a lower slot (higher number) than its path
  function pcheck(){const l=$('lchk'),t=box.querySelector('[data-k="Light Time"]');
@@ -941,7 +963,7 @@ function gwire(c){alprune(c);const base=gbase(c),box=$('vg');
    alidb('readonly',s=>s.get('conv')).then(h=>{if(h){cdir=h;lab()}}).catch(()=>{})}}
  box.querySelectorAll('.bpsw button').forEach(b=>b.onclick=()=>{box.querySelectorAll('.bpsw button').forEach(x=>{x.classList.toggle('on',x==b);x.setAttribute('aria-pressed',x==b)});$('bpi').src=$('bpa').href=b.dataset.i;
   $('bpi').alt=b.dataset.i.endsWith('-a.jpg')?`USGS aerial photo of ${c.n}, same ground as the build picture`:`Top-down picture of the PGA Tour 2K25 build of ${c.n}`});
- if($('bpa'))$('bpa').onclick=e=>{e.preventDefault();bigpic($('bpi').getAttribute('src'),$('bpi').alt)};
+ if($('bpa'))$('bpa').onclick=e=>{e.preventDefault();bigpic($('bpi').getAttribute('src'),$('bpi').alt,$('bpa'))};
  $('gdl').onclick=()=>fileout(`${c.s}-2k25-settings.csv`,gcsv([[c.n,k=>{const i=box.querySelector(`[data-k="${k}"]`);return i?i.value.trim():String(alcur(c)[{'Align Checked':'made','Align Bunkers':'m'}[k]]??'')}]]),'text/csv');
  mark()}
 async function kit(){
@@ -966,13 +988,13 @@ async function kit(){
  // PC: a computer with a mouse or trackpad. Phones and tablets (no mouse pointer) don't get the PC-only tools:
  // Download Course Preview and Check OpenStreetMap (owner, Nov 8 2026). Draw hole map / Edit shapes: tablets too (Dec 22 2026).
  const PC=!matchMedia('(hover:none)').matches,links=[];
- if(lat){links.push(['Satellite view in Google Maps',`https://www.google.com/maps/@${lat},${lon},1200m/data=!3m1!1e3`,'Latest imagery, good for checking bunkers and paths']);links.push(['Open in Google Earth',earth,c.pin?'Goes to this course\'s pin. 3D view for reading slopes':'3D view for reading slopes']);links.push(['OpenStreetMap',`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`,c.lay=='Traced hole map'?'Not mapped there yet. Add the holes to replace the traced ones':'The source of the hole lines'])}
- if(c.w)links.push(['Club website',c.w,'Clubhouse photos and current details']);{const g=encodeURIComponent;links.push(['Find on GolfPass',c.curl&&c.curl.includes('golfpass.com')?c.curl:`https://www.google.com/search?q=${g(`site:golfpass.com "${c.n}" ${c.ci} Oklahoma`)}`,'Scorecard and hole-by-hole layout']);links.push(['Find on GolfTraxx',`https://www.google.com/search?q=${g(`GolfTraxx "${c.n}" ${c.ci} Oklahoma`)}`,'Hole info and GPS layout (also in the GolfTraxx app)'])}if(c.curl)links.push(['Scorecard source',c.curl,c.csrc==='Official'?'Official card':'Directory listing']);
+ if(lat){links.push(['Satellite view in Google Maps',`https://www.google.com/maps/@${lat},${lon},1200m/data=!3m1!1e3`,'Latest imagery, good for checking bunkers and paths']);links.push(['Open in Google Earth',earth,c.pin?'Goes to this course\'s pin. 3D view for reading slopes':'3D view for reading slopes']);links.push(['OpenStreetMap',`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`,c.x?'Streets and buildings; no golf holes mapped there':c.lay=='Traced hole map'?'Not mapped there yet. Add the holes to replace the traced ones':'The source of the hole lines'])}
+ if(c.w)links.push(['Club website',c.w,'Clubhouse photos and current details']);{const g=encodeURIComponent;links.push(['Find on GolfPass',c.curl&&c.curl.includes('golfpass.com')?c.curl:`https://www.google.com/search?q=${g(`site:golfpass.com "${c.n}" ${c.ci}${c.x?'':' Oklahoma'}`)}`,'Scorecard and hole-by-hole layout']);links.push(['Find on GolfTraxx',`https://www.google.com/search?q=${g(`GolfTraxx "${c.n}" ${c.ci}${c.x?'':' Oklahoma'}`)}`,'Hole info and GPS layout (also in the GolfTraxx app)'])}if(c.curl)links.push(['Scorecard source',c.curl,c.csrc==='Official'?'Official card':'Directory listing']);
  const facts=[['Address',[c.a,c.ci,c.z].filter(Boolean).join(', ')],['Type',c.t],['Designer',c.ar],['Opened',c.yr],['Rating and slope',c.sl?`${c.ra} / ${c.sl}`:''],['Our difficulty label',c.d&&c.d+(c.dsrc=='estimate'?' (estimated: short course, no published rating)':c.dsrc?` (slope from ${c.dsrc})`:'')],['Grass',[c.fg,c.gg].filter(Boolean).join(' fairways, ')+(c.gg?' greens':'')],['Also known as',c.aka],['Ranking',c.rk],['On site',c.am.join(', ')],['Tournaments',c.ev.map(e=>e.y+' '+e.e).join('; ')]].filter(x=>x[1]);
  K.innerHTML=`<a class="back" id="back" href="index.html">← Back to courses</a><p class="crumb"><a href="index.html">All courses</a> / ${esc(c.r)} / ${esc(c.ci)}</p><h1>${esc(c.n)}</h1>
  <p class="sum">${c.st!='Active'?`<span class="lost ${c.st}">${c.st=='Unconfirmed'?'Not Confirmed':c.st}</span> `:''}${[c.h?c.h+' holes':'',c.p?'par '+c.p:'',c.y?fmt(c.y)+' yards':''].filter(Boolean).join(', ')}${c.ci?' in '+esc(c.ci):''}.</p>
- <div class="acts"><button class="btn go" onclick="print()">Print build sheet</button>${PC?sclink(c,'btn','Download scorecard'):''}${PC&&c.img?`<a class="btn" href="img/holes/${c.s}.jpg" download="${esc(c.n.replace(/[\\/:*?"<>|]/g,''))} course preview.jpg">Download Course Preview</a>`:''}${!PHONE&&c.la&&!c.md&&['Aerial only','None','Partial hole map'].includes(c.lay)?`<a class="btn" href="draw.html?c=${c.s}">Draw hole map</a>`:!PHONE&&c.la?`<a class="btn" href="draw.html?c=${c.s}" title="Open the hole editor to fix this course's greens, fairways, tees, bunkers, paths and water for your own TGC file (Open .osm file or Load from OSM, then Save for TGC)">Edit shapes</a>`:''}${!PHONE&&c.la&&!c.md?'<button class="btn" id="mapck" type="button" title="Is the tracing on this device ready for Full OSM?">Check my map</button>':''}${PC&&c.ob?'<button class="btn" id="osmck" type="button">Check OpenStreetMap</button>':''}${c.lidar.length?`<a class="btn" href="#lidar">Point cloud files, EPSG ${c.pe}</a>`:''}</div><p class="osmst" id="osmst" role="status" hidden></p>
- <div class="lead"><figure class="view"><div class="vt">${c.img?`<button aria-pressed="true" data-v="holes">Hole map</button><button aria-pressed="false" data-v="aerial">Clean aerial</button>${c.pin?'<button aria-pressed="false" data-v="pin">Satellite pin</button>':''}`:'<button aria-pressed="true" data-v="none">Aerial</button>'}<button aria-pressed="false" data-v="game">Game</button></div><div id="vg" hidden role="region" aria-label="PGA Tour 2K25 settings for ${esc(c.n)}">${game(c)}</div>${c.img?`<img id="vi" width="1200" height="900" src="img/holes/${c.s}.jpg" alt="Aerial of ${esc(c.n)} with mapped holes"><div id="vh" hidden role="region" aria-label="Zoomable hole map of ${esc(c.n)}"></div>${c.pin?`<div id="vf" hidden role="region" aria-label="Satellite map with the pin for ${esc(c.n)}"></div>`:''}<figcaption><span id="vc">${c.lay=='Traced hole map'?`${c.mapped} holes traced by hand on this aerial. Routes are approximate; check them against the course before building.`:c.mapped?`${c.mapped} numbered tees mapped. White lines are hole routes; shaded areas are fairways, greens, tees and bunkers.`:'No hole routes mapped here yet, so this is the plain aerial.'}${c.size?` Area shown is about ${c.size[0]} by ${c.size[1]} km.`:''}${c.geo?' Location comes from the street address and may be off.':''}<span id="vz" hidden> ${PC?'Click the map, then scroll to zoom; drag to move.':'Drag with one finger to move the map; pinch to zoom. Scroll the page outside the map.'}</span></span>${c.pin?`<span id="vp" hidden>Satellite map centered on this course's Google Earth pin. Click the flag or this link: <a href="${earth}" target="_blank" rel="noopener">Open the pin in Google Earth</a></span>`:''}</figcaption>`:'<div class="none" id="vn">No location on record, so there is no aerial for this course.</div>'}</figure>
+ <div class="acts"><button class="btn go" onclick="print()">Print build sheet</button>${PC?sclink(c,'btn','Download scorecard'):''}${PC&&c.img?`<a class="btn" href="img/holes/${c.s}.jpg" download="${esc(c.n.replace(/[\\/:*?"<>|]/g,''))} course preview.jpg">Download Course Preview</a>`:''}${!PHONE&&c.la&&!c.md&&['Aerial only','None','Partial hole map'].includes(c.lay)?`<a class="btn" href="draw.html?c=${c.s}">Draw hole map</a>`:!PHONE&&c.la?`<a class="btn" href="draw.html?c=${c.s}" title="Open the hole editor to fix this course's greens, fairways, tees, bunkers, paths and water for your own TGC file (Open .osm file or Load from OSM, then Save for TGC)">Edit shapes</a>`:''}${!PHONE&&c.la&&!c.md?'<button class="btn" id="mapck" type="button" title="Is the tracing on this device ready for Full OSM?">Check my map</button>':''}${PC&&c.ob&&!c.x?'<button class="btn" id="osmck" type="button">Check OpenStreetMap</button>':''}${c.lidar.length?`<a class="btn" href="#lidar">Point cloud files, EPSG ${c.pe}</a>`:''}</div><p class="osmst" id="osmst" role="status" hidden></p>
+ <div class="lead"><figure class="view"><div class="vt">${c.img?`<button aria-pressed="true" data-v="holes">Hole map</button><button aria-pressed="false" data-v="aerial">Clean aerial</button>${c.pin?'<button aria-pressed="false" data-v="pin">Satellite pin</button>':''}`:'<button aria-pressed="true" data-v="none">Aerial</button>'}<button aria-pressed="false" data-v="game">Game</button><button aria-pressed="false" data-v="pics"${(c.pics||[]).length?'':' hidden'}>Pictures</button></div><div id="vq" hidden role="region" aria-label="Pictures of ${esc(c.n)}"></div><div id="vg" hidden role="region" aria-label="PGA Tour 2K25 settings for ${esc(c.n)}">${game(c)}</div>${c.img?`<img id="vi" width="1200" height="900" src="img/holes/${c.s}.jpg" alt="Aerial of ${esc(c.n)} with mapped holes"><div id="vh" hidden role="region" aria-label="Zoomable hole map of ${esc(c.n)}"></div>${c.pin?`<div id="vf" hidden role="region" aria-label="Satellite map with the pin for ${esc(c.n)}"></div>`:''}<figcaption><span id="vc">${c.lay=='Traced hole map'?`${c.mapped} holes traced by hand on this aerial. Routes are approximate; check them against the course before building.`:c.mapped?`${c.mapped} numbered tees mapped. White lines are hole routes; shaded areas are fairways, greens, tees and bunkers.`:'No hole routes mapped here yet, so this is the plain aerial.'}${c.size?` Area shown is about ${c.size[0]} by ${c.size[1]} km.`:''}${c.geo?' Location comes from the street address and may be off.':''}<span id="vz" hidden> ${PC?'Click the map, then scroll to zoom; drag to move.':'Drag with one finger to move the map; pinch to zoom. Scroll the page outside the map.'}</span></span>${c.pin?`<span id="vp" hidden>Satellite map centered on this course's Google Earth pin. Click the flag or this link: <a href="${earth}" target="_blank" rel="noopener">Open the pin in Google Earth</a></span>`:''}</figcaption>`:'<div class="none" id="vn">No location on record, so there is no aerial for this course.</div>'}</figure>
  <aside class="rail"><h2>What's ready</h2><ul class="check">
  ${ck(c.card=='Full'?'y':c.card=='None'?'n':'p','Scorecard',c.card=='Full'?`Hole by hole, ${c.csrc=='OpenGolfAPI'?'database record':c.csrc.toLowerCase()+' source'}`:c.card)}
  ${ck(c.lay=='Full hole map'?'y':c.lay=='Partial hole map'||c.lay=='Traced hole map'?'p':'n','Hole map',c.lay=='Traced hole map'?'Traced from the aerial, approximate':c.lay)}
@@ -997,16 +1019,18 @@ async function kit(){
  <section class="sec two"><div><h2>Course facts</h2><dl class="facts">${facts.map(f=>`<dt>${f[0]}</dt><dd>${esc(f[1])}</dd>`).join('')}${c.nb?`<dt>Nearby (10 mi)</dt><dd class="nb">${c.nb.map(n=>`<a href="course.html?c=${encodeURIComponent(n[0])}">${esc(n[1])}</a> (${n[2]} mi)`).join(', ')}</dd>`:''}</dl></div><div><h2>Reference links</h2><ul class="lk">${links.map(l=>`<li><a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}</a><small>${esc(l[2])}</small></li>`).join('')}</ul></div></section>
  ${c.note&&c.st!='Active'?`<section class="sec"><h2>Data note</h2><p>${esc(c.note)}</p></section>`:''}
  ${c.cnote||c.pnote?`<section class="sec cnotes"><h2>Scorecard notes</h2>${[c.cnote,c.pnote].filter(Boolean).map(t=>`<p>${esc(t)}</p>`).join('')}</section>`:''}`;
- document.querySelectorAll('.vt button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.vt button').forEach(x=>x.setAttribute('aria-pressed',x==b));const v=b.dataset.v,pin=v=='pin',gm=v=='game';
-  $('vg').hidden=!gm;if($('vn'))$('vn').hidden=gm;if(!c.img)return;
+ document.querySelectorAll('.vt button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.vt button').forEach(x=>x.setAttribute('aria-pressed',x==b));const v=b.dataset.v,pin=v=='pin',pq=v=='pics',gm=v=='game'||pq;
+  $('vg').hidden=v!='game';$('vq').hidden=!pq;if($('vn'))$('vn').hidden=gm;if(!c.img)return;
   $('vi').hidden=pin||gm;$('vc').hidden=pin||gm;$('vh').hidden=true;$('vz').hidden=true;if(c.pin){$('vf').hidden=!pin;$('vp').hidden=!pin}
   if(pin)pinmap(c.pin);else if(v=='holes')holemap(c);else if(!gm)$('vi').src=`img/${v}/${c.s}.jpg`});
  if(c.img)holemap(c);  // the Hole map view opens as the zoomable map
+ // his own pictures of the real course (Dec 22 2026)
+ {const tab=document.querySelector('.vt [data-v=pics]');picwire($('vq'),{slug:c.s,cap:true,list:()=>(c.pics||[]).map((p,i)=>[`img/pictures/${c.s}/${p.f}`,p.n?`${c.n}: ${p.n}`:`${c.n}: picture ${i+1}`,p]),set:x=>c.pics=x,stem:p=>p.o,can:()=>tab.hidden=false})}
  gwire(c);addEventListener('beforeprint',()=>{$('pgame').innerHTML=gprint(c)});  // print the Game tab as it is now
  // Back returns to the list as it was: browser history when we came from it, otherwise the saved search.
  // Go back (keeping the list's search and scroll) only when the page before was the home page, never the hole editor.
  $('back').onclick=e=>{try{const r=new URL(document.referrer);if(r.origin===location.origin&&/(\/|index\.html|home\.html)$/.test(r.pathname)&&history.length>1){e.preventDefault();history.back()}}catch{}};
- if(PC&&c.ob)$('osmck').onclick=()=>osmCheck(c);if($('mapck'))$('mapck').onclick=()=>mapCheckPage(c);
+ if($('osmck'))$('osmck').onclick=()=>osmCheck(c);if($('mapck'))$('mapck').onclick=()=>mapCheckPage(c);
  if($('lidck'))$('lidck').onclick=()=>lidarCheck(c);
  $('bs').value=me.st||'';$('bn').value=me.note||'';$('bl').value=me.loc||'';
  // status, local area (Dec 9 2026) and notes save together; any other field in the entry is kept, and an empty entry goes

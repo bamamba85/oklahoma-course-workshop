@@ -39,12 +39,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 .listpane{background:var(--panel);border-left:1px solid var(--line);min-height:100vh;min-height:100dvh;min-width:0}
 .ctrl{position:sticky;top:0;background:var(--panel);z-index:2;padding:14px 18px 10px;border-bottom:1px solid var(--line)}
 /* course list tabs (owner, Nov 10 2026): one row of equal buttons on a soft track; the selected one is a raised white card */
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;margin-bottom:12px;background:#E1E8E0;border:1px solid var(--line);border-radius:10px}
+.tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;margin-bottom:12px;background:#E1E8E0;border:1px solid var(--line);border-radius:10px}
 .tabs button{border:0;background:none;border-radius:7px;padding:8px 6px 7px;min-height:44px;text-align:center;font:800 18px/1 var(--disp);color:var(--soft);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
 .tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px #12302A26,0 0 0 1px #12302A14}
 .tabs small{display:block;margin-top:4px;font:400 12px/1.2 var(--ui);color:var(--soft)}
 .tabs button[aria-selected=true] small{color:var(--fairway);font-weight:600}
 @media(hover:hover){.tabs button:not([aria-selected=true]):hover{background:#FFFFFF8C;color:var(--ink)}}
+/* five tabs (Out of state, Dec 22 2026): three over two on a phone */
+@media(max-width:560px){.tabs{grid-auto-flow:row;grid-template-columns:repeat(6,1fr)}.tabs button{grid-column:span 2}.tabs button:nth-child(n+4){grid-column:span 3}}
 @media(max-width:400px){.tabs button{font-size:16px;padding:8px 2px 7px}.tabs small{font-size:11px}}
 .row2{display:flex;gap:8px;flex-wrap:wrap}.row2 input{flex:1 1 180px;min-width:0}
 /* Sync with GitHub, under Download my progress (Nov 19 2026) */
@@ -122,6 +124,12 @@ input,select,textarea{border:1px solid #93A69B;background:#fff;border-radius:var
 .bpz.big .bpzs{display:block}.bpz.big .bpzs img{max-width:none;max-height:none;width:auto;cursor:grab;user-select:none;-webkit-user-drag:none}.bpz.big.grab .bpzs img{cursor:grabbing}
 .bpzx{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:1;width:48px;height:48px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.55);color:#fff;font:600 30px/1 var(--ui);cursor:pointer}
 .bpzh{margin:0;padding:6px 12px calc(8px + env(safe-area-inset-bottom));text-align:center;color:#D6E2D9;font-size:14px}
+.bpzn{position:absolute;top:50%;z-index:1;width:52px;height:64px;margin-top:-32px;border:2px solid #fff;border-radius:10px;background:rgba(0,0,0,.5);color:#fff;font:600 40px/1 var(--ui);cursor:pointer}
+.bpzn.prev{left:12px}.bpzn.next{right:12px}.bpzn[hidden]{display:none}
+.phg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}.phg img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+@media(max-width:600px){.phg{grid-template-columns:1fr}}
+/* pictures with Add / Delete (Dec 22 2026); the buttons only on his PC's local server */
+.pbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px}.pbar span{color:var(--soft);font-size:15px}.pitem{min-width:0}.pcap{margin:4px 2px 0;font-size:14px;color:var(--soft)}.pdel{margin-top:6px;min-height:36px;padding:4px 12px;font-size:14px}.pdel.sure{background:#B3261E;border-color:#B3261E;color:#fff}
 .gt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}#gst{font-size:14px;font-weight:600;color:#7A5C10}
 .gn{margin:12px 0 0;color:var(--soft);font-size:14px}
 @media print{.view #vg{display:none!important}.gp{background:#fff;color:#000;border:1px solid #888;border-radius:0}.gp h3{color:#000}.gp label{color:#333}.gt{display:none}.gp :is(input,select){background:none;border:0;color:#000;min-height:0;padding:0;appearance:none}.gp h3{border-color:#000}.gp div{border-color:#ccc}}.view #vf{width:100%;aspect-ratio:4/3;background:#cfd8cc;z-index:0}.pinflag{background:none;border:0}
@@ -195,7 +203,7 @@ footer{padding:20px 24px;color:var(--soft);font-size:14px;border-top:1px solid v
 @supports(padding:env(safe-area-inset-left)){.top,.mapwrap,.kit,footer,.ctrl,.rows a,.keep{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}footer,.keep{padding-bottom:max(20px,env(safe-area-inset-bottom))}}
 @media(min-width:561px){.top,.mapwrap,.kit,footer{padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}.ctrl,.rows a,.keep{padding-left:18px;padding-right:18px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@media print{#vf,#vp,#vh,#vz,.top,.acts,.vt,.rail,.sec,.crumb,.back,footer{display:none!important}.printonly{display:block}.lead{display:block}body{background:#fff;font-size:12px}.kit{padding:0}.kit h1{font-size:30px}.view img{display:block!important;width:auto;max-width:100%;height:auto;max-height:5.25in;margin:0 auto}
+@media print{#vq,#vf,#vp,#vh,#vz,.top,.acts,.vt,.rail,.sec,.crumb,.back,footer{display:none!important}.printonly{display:block}.lead{display:block}body{background:#fff;font-size:12px}.kit{padding:0}.kit h1{font-size:30px}.view img{display:block!important;width:auto;max-width:100%;height:auto;max-height:5.25in;margin:0 auto}
 /* build sheet on one Letter page (owner, Nov 8 2026): title, big picture, caption, 2K25 settings; no hole table */
 @page{size:letter;margin:.4in}.kit h1{margin:0}.kit .sum{margin:2px 0 8px}.view figcaption{margin-top:4px;font-size:11px}.pgame{margin-top:10px}
 /* a blank Notes box fills the rest of the page: the sheet is a column one page tall and the box takes what's left */
