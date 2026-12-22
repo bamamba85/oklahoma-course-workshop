@@ -29,10 +29,15 @@ const TRACE=(()=>{const LS='okw-trace',WIP='okw-trace-wip|',MARK='okw-trace-db',
  const readAll=async d=>{const o=await tx(d,'readonly',(st,o)=>{const k=st.getAllKeys(),v=st.getAll();k.onsuccess=()=>{o.k=k.result};v.onsuccess=()=>{o.v=v.result}});return Object.fromEntries(o.k.map((s,i)=>[s,o.v[i]]))};
  const notes=()=>{const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(WIP)){const n=rd(k,null);if(n)o[k.slice(WIP.length)]=n}}return o};
  const unnote=(s,t)=>{if(rd(WIP+s,null)?.t===t)localStorage.removeItem(WIP+s)};
+ // how many shapes an entry has. A Map Editor page from before the move (kept by the browser) finds nothing in the old place
+ // and saves a bare copy as the newest (Dec 22 2026, Falconhead): a copy with under half the shapes never replaces a record
+ // that way; if it had any shapes it is set aside in 'okw-trace-aside|<slug>'
+ const shapes=e=>e?.f?.length||0;
  // move the old localStorage copy over; anything that can't be proven leaves it where it is
  async function move(d){const txt=localStorage.getItem(LS);if(txt!=null){const old=JSON.parse(txt)||{},ts=rd(TS,{}),E=Object.entries(old).map(([s,v])=>[s,JSON.stringify(v),ts[PRE+s]||0]);
-   await tx(d,'readwrite',st=>{for(const [s,j,t] of E){const g=st.get(s);g.onsuccess=()=>{if(!g.result||t>g.result.t)put(st,s,j,t)}}});
-   const now=await readAll(d);for(const [s,j,t] of E)if(!now[s]||(now[s].j!==j&&now[s].t<t))throw Error('not copied: '+s);
+   const have=await readAll(d),kept=new Set();for(const [s,j] of E){const n=shapes(old[s]);if(have[s]&&n*2<shapes(JSON.parse(have[s].j))){kept.add(s);if(n)localStorage.setItem('okw-trace-aside|'+s,j)}}
+   await tx(d,'readwrite',st=>{for(const [s,j,t] of E)if(!kept.has(s)){const g=st.get(s);g.onsuccess=()=>{if(!g.result||t>g.result.t)put(st,s,j,t)}}});
+   const now=await readAll(d);for(const [s,j,t] of E)if(!now[s]||(!kept.has(s)&&now[s].j!==j&&now[s].t<t))throw Error('not copied: '+s);
    if(localStorage.getItem(LS)!==txt)return move(d);  // another tab saved meanwhile
    localStorage.removeItem(LS);const t2=rd(TS,{});for(const k in t2)if(k.startsWith(PRE))delete t2[k];localStorage.setItem(TS,JSON.stringify(t2))}
   if(!moved())localStorage.setItem(MARK,'1')}
@@ -54,7 +59,7 @@ const TRACE=(()=>{const LS='okw-trace',WIP='okw-trace-wip|',MARK='okw-trace-db',
   finally{if(!noted)atRisk--}}
  // records from GitHub: each goes in only if the one here is still what the sync compared, so an edit made meanwhile stays
  async function take(L){if(!L.length)return 0;try{const o=await use(d=>tx(d,'readwrite',(st,o)=>{o.n=0;for(const x of L){const g=st.get(x.s);g.onsuccess=()=>{const c=g.result;if(c?.j===x.was?.j&&c?.t===x.was?.t){put(st,x.s,x.j,x.t);o.n++}}}}));return o.n}catch{return 0}}
- return {recs,all,get,set,take,ready,risky:()=>atRisk>0}})();
+ return {recs,all,get,set,take,ready,shapes,risky:()=>atRisk>0}})();
 const SYNC=(()=>{const K={okw:'p','okw-game':'g'},KT={...K,'okw-trace':'t'},CFG='okw-sync',TS='okw-sync-ts',BASE='okw-sync-base',LAST='okw-sync-last',API='https://api.github.com/repos/',FILE='progress.json';
  const orig=Storage.prototype.setItem,J=x=>x===undefined?undefined:JSON.stringify(x);
  const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch{return d}},wr=(k,v)=>{try{orig.call(localStorage,k,JSON.stringify(v));return true}catch{return false}};
@@ -86,8 +91,10 @@ const SYNC=(()=>{const K={okw:'p','okw-game':'g'},KT={...K,'okw-trace':'t'},CFG=
  function merge(R,T){const t0=rd(TS,{}),base=R?rd(BASE,{}):{},ts={...t0,...Object.fromEntries(Object.entries(T).map(([s,r])=>['okw-trace|'+s,r.t]))},rts=R?.ts||{},out={v:1,ts:{}},nts={...t0},full=[],take=[];let localChanged=false;  // no file on GitHub yet: nothing to compare with
   for(const [k,code] of Object.entries(KT)){const L=code=='t'?Object.fromEntries(Object.entries(T).map(([s,r])=>[s,JSON.parse(r.j)])):rd(k,{}),Rm=R?.[code]||{},M={};let B=base[code]||{};if(lost(L,B)||lost(Rm,B))B={};
    for(const s of new Set([...Object.keys(L),...Object.keys(Rm),...Object.keys(B)])){const id=k+'|'+s,l=J(L[s]),r=J(Rm[s]),b=J(B[s]);
-    const mine=l===r||r===b||(l!==b&&(ts[id]||0)>=(rts[id]||0)),v=mine?L[s]:Rm[s];
-    if(v!==undefined)M[s]=v;const t=mine?(ts[id]||rts[id]):rts[id];if(t)out.ts[id]=t}
+    let mine=l===r||r===b||(l!==b&&(ts[id]||0)>=(rts[id]||0)),t=mine?(ts[id]||rts[id]):rts[id];
+    // tracing with no shapes at all never beats a traced copy, whatever its time: it comes from a page that opened empty
+    if(code=='t'&&l&&r){const a=TRACE.shapes(L[s]),z=TRACE.shapes(Rm[s]);if((a>=5&&!z)||(z>=5&&!a)){mine=a>=5;t=Math.max(ts[id]||0,rts[id]||0)+1}}
+    const v=mine?L[s]:Rm[s];if(v!==undefined)M[s]=v;if(t)out.ts[id]=t}
    out[code]=M;if(code=='t'){for(const s of new Set([...Object.keys(L),...Object.keys(M)]))if(J(M[s])!==J(L[s]))take.push({s,j:J(M[s]),t:out.ts[k+'|'+s]||0,was:T[s]});continue}
    if(J(M)!==J(L)){if(wr(k,M))localChanged=true;else{full.push(code);continue}}
    for(const id in out.ts)if(id.startsWith(k+'|'))nts[id]=out.ts[id]}

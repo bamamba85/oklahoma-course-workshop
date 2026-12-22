@@ -32,8 +32,8 @@
   gauge.title=unsaved?'Your latest changes are only on screen. Click Save for TGC now to keep them in a file, then tell Claude.':`Your work saves in this browser after every change.${tight?' This browser is nearly out of room, so tell Claude.':''}`};
  const room=()=>navigator.storage?.estimate?.().then(e=>{tight=e.quota>0&&e.usage/e.quota>.8;showSaved()}).catch(()=>{});
  // opening a course without changing anything isn't an edit (Dec 22 2026): it must not look newer than another device's work
- mine.osm=mine.osm||[];const body=()=>JSON.stringify({...mine,at:0});let stored=had?body():'';
- const save=async()=>{const b=body();if(b===stored&&!unsaved)return;mine.at=new Date().toISOString();stored=b;const n=++turn,ok=await TRACE.set(slug,Object.keys(R).length||mine.f?.length||mine.draft?mine:null);
+ mine.osm=mine.osm||[];const body=()=>JSON.stringify({...mine,at:0});let stored='',live=false,touched=false;  // live: set once the page is fully open (end of this function)
+ const save=async()=>{if(!live)return;const b=body();if(b===stored&&!unsaved)return;touched=true;mine.at=new Date().toISOString();stored=b;const n=++turn,ok=await TRACE.set(slug,Object.keys(R).length||mine.f?.length||mine.draft?mine:null);
   if(!ok)stored='';if(n!==turn)return;const was=unsaved;unsaved=!ok;showSaved();  // only the latest save speaks
   if(!ok)st.innerHTML='<b class="bad">Not saved: this browser couldn\'t store it.</b> Your work is still on screen. Click <b>Save for TGC</b> now to keep it in a file, and tell Claude.';
   else if(was)st.textContent='Saved again. Everything on screen is safe now.'};
@@ -160,4 +160,9 @@
  // shape tracing (features.js, Nov 24 2026): greens, fairways, bunkers, water, buildings, paths; Save for TGC
  if(window.okwFeatures)FT=okwFeatures({map,c,slug,mine,save,st,card,R,pre,redraw:()=>render(),placing:()=>placing,stopPlacing:()=>{if(R[sel]?.length==1){delete R[sel];save()}setPlacing(false);render()}});
  render();
+ // from here on, changes save. Holes put on the map by opening the page aren't an edit
+ stored=body();live=true;
+ // the sync brought this course's tracing after the page had opened (a new or emptied browser): show it, unless he has begun
+ const first=JSON.stringify(had);
+ addEventListener('okw-synced',async()=>{try{const r=await TRACE.get(slug);if(!r||touched||window.okwFeaturesApi?.drawing?.()||JSON.stringify(r)===first)return;leaving=true;location.reload()}catch{}});
 })();
