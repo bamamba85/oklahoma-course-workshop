@@ -93,7 +93,11 @@ const SYNC=(()=>{const K={okw:'p','okw-game':'g'},KT={...K,'okw-trace':'t'},CFG=
  function merge(R,T){const t0=rd(TS,{}),base=R?rd(BASE,{}):{},ts={...t0,...Object.fromEntries(Object.entries(T).map(([s,r])=>['okw-trace|'+s,r.t]))},rts=R?.ts||{},out={v:1,ts:{}},nts={...t0},full=[],take=[];let localChanged=false;  // no file on GitHub yet: nothing to compare with
   for(const [k,code] of Object.entries(KT)){const L=code=='t'?Object.fromEntries(Object.entries(T).map(([s,r])=>[s,JSON.parse(r.j)])):rd(k,{}),Rm=R?.[code]||{},M={};let B=base[code]||{};if(lost(L,B)||lost(Rm,B))B={};
    for(const s of new Set([...Object.keys(L),...Object.keys(Rm),...Object.keys(B)])){const id=k+'|'+s,l=J(L[s]),r=J(Rm[s]),b=J(B[s]);
-    let mine=l===r||r===b||(l!==b&&(ts[id]||0)>=(rts[id]||0)),t=mine?(ts[id]||rts[id]):rts[id];
+    let mine=l===r||r===b||(l!==b&&(ts[id]||0)>=(rts[id]||0)),t=mine?(l===r?Math.max(ts[id]||0,rts[id]||0):ts[id]||rts[id]):rts[id];
+    // tracing whose edit times tie (Dec 22 2026: phones that had no room kept old copies under the new time, and every device
+    // sent its own back, so Bailey Ranch flipped between Nov 25 and Dec 5): the newer date saved inside the course wins, and
+    // GitHub's copy stays when those match too. Under a second apart counts as a tie (the blank-copy rule below adds 1 ms).
+    if(code=='t'&&l&&r&&l!==r&&Math.abs((ts[id]||0)-(rts[id]||0))<1000){mine=(L[s].at||'')>(Rm[s].at||'');t=Math.max(ts[id]||0,rts[id]||0)}
     // tracing with no shapes at all never beats a traced copy, whatever its time: it comes from a page that opened empty
     if(code=='t'&&l&&r){const a=TRACE.shapes(L[s]),z=TRACE.shapes(Rm[s]);if((a>=5&&!z)||(z>=5&&!a)){mine=a>=5;t=Math.max(ts[id]||0,rts[id]||0)+1}}
     const v=mine?L[s]:Rm[s];if(v!==undefined)M[s]=v;if(t)out.ts[id]=t}

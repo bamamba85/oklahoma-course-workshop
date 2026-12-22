@@ -27,6 +27,15 @@ function okwTouch(map,say){
  const settle=()=>{const t=box.getBoundingClientRect().top,d=t-top;if(!d||map._animatingZoom)return;top=t;map.invalidateSize({pan:false});map.panBy([0,d],{animate:false})};
  new MutationObserver(settle).observe(document.querySelector('.dbar'),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden']});
  if(window.ResizeObserver)new ResizeObserver(()=>{settle();map.invalidateSize({pan:false})}).observe(box);
+ // Hide menu: remembered on this device. Messages show over the map for 5 s when they change; red ones stay.
+ {const m=document.getElementById('dmenu'),dst=document.getElementById('dst'),row=document.getElementById('dfeat'),KEY='okw-editor-slim';let t=0,was='',n0=0;
+  const slim=()=>document.body.classList.contains('slim'),show=()=>{clearTimeout(t);dst.classList.remove('gone');if(!dst.querySelector('.bad'))t=setTimeout(()=>dst.classList.add('gone'),5000)};
+  const set=on=>{document.body.classList.toggle('slim',on);m.textContent=on?'Menu':'Hide menu';m.setAttribute('aria-pressed',on);row.scrollLeft=0;if(on)show();else{clearTimeout(t);dst.classList.remove('gone')}settle()};
+  m.onclick=()=>{const on=!slim();set(on);try{on?localStorage.setItem(KEY,'1'):localStorage.removeItem(KEY)}catch{}};
+  new MutationObserver(()=>{if(dst.textContent===was)return;was=dst.textContent;if(slim())show()}).observe(dst,{childList:true,characterData:true,subtree:true});
+  // a shape was picked or begun: its own buttons come first, so slide back to them
+  new MutationObserver(()=>{const n=row.querySelectorAll('.btn:not(.fk):not([hidden])').length;if(n&&!n0&&slim())row.scrollLeft=0;n0=n}).observe(row,{subtree:true,attributes:true,attributeFilter:['hidden']});
+  let on=false;try{on=localStorage.getItem(KEY)=='1'}catch{}if(on)set(true)}
  // press an element and drag. begin(event) returns {start, move, end, cancel}, or nothing to leave the press to the map.
  // move(place, event, [lat, lng moved since the press]). pan: the map follows when the drag nears its edge.
  function press(el,begin,{pan=false,menu=false}={}){if(!el)return;
