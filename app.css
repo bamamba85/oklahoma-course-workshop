@@ -248,3 +248,20 @@ footer{padding:20px 24px;color:var(--soft);font-size:14px;border-top:1px solid v
 
 /* Dec 9 2026 (owner): footer line centred on PC only (phones keep it left) */
 @media(hover:hover) and (min-width:561px){footer{text-align:center}}
+/* "50 (default)" tag inside a Game tab box (owner, Dec 17 2026); gone once the box is changed */
+.gp .dft{display:none}.gp div.df{position:relative}.gp div.df input{padding-right:78px}
+.gp div.df .dft{display:block;position:absolute;right:11px;top:50%;transform:translateY(-50%);pointer-events:none;font-size:13px;color:#A9BDB4}
+.pg .pdf{font-size:11px;font-weight:400;font-style:normal}
+/* Video tab, same as the fantasy site */
+.vframe{position:relative;width:100%;aspect-ratio:16/9;border-radius:8px;border:1px solid var(--line);overflow:hidden;background:#000}
+.vframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+@media print{#vv{display:none!important}}
+/* our Full screen button; where the browser won't do real full screen, the frame fills the window (.vbig) */
+#vv .vfs{margin-top:8px}
+.vframe .vx{display:none}
+.vframe.vbig{position:fixed;inset:0;z-index:1000;width:100vw;height:100vh;height:100dvh;aspect-ratio:auto;border:0;border-radius:0}
+.vframe.vbig .vx{display:block;position:absolute;top:10px;right:10px;z-index:2;width:44px;height:44px;border:2px solid #fff;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font:600 28px/1 var(--ui);cursor:pointer}
+.vframe:fullscreen{border:0;border-radius:0}
+body.vbigon{overflow:hidden}
+/* six view buttons (with Video) on a phone: two rows of three */
+@media(max-width:560px){.kit .vt:has([data-v=video]){grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}}

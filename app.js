@@ -69,6 +69,8 @@ const TRACE=(()=>{const LS='okw-trace',WIP='okw-trace-wip|',MARK='okw-trace-db',
  return {recs,all,get,set,take,ready,shapes,risky:()=>atRisk>0}})();
 const SYNC=(()=>{const K={okw:'p','okw-game':'g'},PRE='okw-trace|',KN='okw-sync-tr',DIR='traces',CFG='okw-sync',TS='okw-sync-ts',BASE='okw-sync-base',LAST='okw-sync-last',API='https://api.github.com/repos/',FILE='progress.json';
  const orig=Storage.prototype.setItem,J=x=>x===undefined?undefined:JSON.stringify(x);
+ // a list as text whatever order its courses are in: each device keeps its own order, and that alone is no change to send
+ const list=o=>J(Object.keys(o).sort().map(k=>[k,o[k]]));
  const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch{return d}},wr=(k,v)=>{try{orig.call(localStorage,k,JSON.stringify(v));return true}catch{return false}};
  const cfg=()=>{const c=rd(CFG,null);return c&&c.key&&c.repo?c:null};
  let timer=null,busy=false,again=false;
@@ -102,7 +104,7 @@ const SYNC=(()=>{const K={okw:'p','okw-game':'g'},PRE='okw-trace|',KN='okw-sync-
     const mine=l===r||r===b||(l!==b&&(t0[id]||0)>=(rts[id]||0)),t=mine?(l===r?Math.max(t0[id]||0,rts[id]||0):t0[id]||rts[id]):rts[id];
     const v=mine?L[s]:Rm[s];if(v!==undefined)M[s]=v;if(t)out.ts[id]=t}
    out[code]=M;
-   if(J(M)!==J(L)){if(wr(k,M))localChanged=true;else{full.push(code);continue}}
+   if(list(M)!==list(L)){if(wr(k,M))localChanged=true;else{full.push(code);continue}}
    for(const id in out.ts)if(id.startsWith(k+'|'))nts[id]=out.ts[id]}
   wr(TS,nts);return {out,localChanged,full}}  // BASE is updated only once GitHub holds this copy (run)
  // the newer of two copies {e: entry, t: edit time} of one course's tracing; a is this browser's (or the one winning so far)
@@ -140,7 +142,7 @@ const SYNC=(()=>{const K={okw:'p','okw-game':'g'},PRE='okw-trace|',KN='okw-sync-
   let changed=false;
   try{let done=false,bad=[];for(let i=0;i<4&&!done;i++){const {data,sha}=await pull(c),{out,localChanged,full}=merge(data),was=rd(BASE,{});changed=localChanged||changed;
     const held=()=>wr(BASE,{p:full.includes('p')?was.p:out.p,g:full.includes('g')?was.g:out.g});
-    if(!data||J({p:data.p||{},g:data.g||{}})!==J({p:out.p,g:out.g})){  // else GitHub already has it all
+    if(!data||list(data.p||{})!==list(out.p)||list(data.g||{})!==list(out.g)){  // else GitHub already has it all
      const r=await put(c,FILE,sha,JSON.stringify({...out,saved:new Date().toISOString(),device:c.device||''}),'Progress');
      if(r.status==409||r.status==422)continue;  // another device saved first: pull it and merge again
      if(!r.ok)throw why(r)}
@@ -286,6 +288,7 @@ async function home(){
 // The home page's Sync with GitHub section (owner, Nov 19 2026); refresh() redraws the page after a sync brings changes
 function syncui(refresh){if(!$('sync'))return;
  const show=()=>{const c=SYNC.cfg(),l=SYNC.last(),t=l?.at?new Date(l.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+  if($('keepw'))$('keepw').textContent=c?'save in this browser and sync to your other connected devices':'save in this browser only';
   $('syoff').hidden=!!c||!$('syform').hidden;$('syon').hidden=!c;
   $('syst').textContent=!c?'Not connected. Your progress is saved in this browser only.':!l?'Connected; syncing…':l.ok?`Synced ${t}${c.device?' · this device: '+c.device:''}`:`Not synced: ${l.msg}`;
   $('syst').className=c&&l&&!l.ok?'bad':''};
@@ -568,7 +571,7 @@ function fileout(name,text,type){const a=document.createElement('a');a.href=URL.
 function game(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{},val=k=>String(k in mine?mine[k]:base[k]??'');
  const pub={you:'Published by Oklahoma Course Workshop',others:'Published by another designer'}[g.pub]||'Not published yet';
  const lab=glab;
- const field=k=>{const id='g-'+k.replace(/ /g,'-').toLowerCase();return `<div><label for="${id}">${esc(lab(k))}</label>${k=='Theme'?`<select id="${id}" data-k="Theme"><option value="">Not set</option>${(!val(k)||THEMES.includes(val(k))?THEMES:[val(k),...THEMES]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
+ const field=k=>{const id='g-'+k.replace(/ /g,'-').toLowerCase();return `<div${isdf(c,k,mine)?' class="df"':''}><label for="${id}">${esc(lab(k))}</label>${k=='Theme'?`<select id="${id}" data-k="Theme"><option value="">Not set</option>${(!val(k)||THEMES.includes(val(k))?THEMES:[val(k),...THEMES]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
   :GOPT[k]?`${TSETS.includes(k)?`<i class="tsw" style="background:${GTCOL[val(k)]||'transparent'}" aria-hidden="true"></i>`:''}<select id="${id}" data-k="${esc(k)}"><option value="">Not set</option>${(!val(k)||GOPT[k].includes(val(k))?GOPT[k]:[val(k),...GOPT[k]]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
   :/Depth$/.test(k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="${esc(val(k))}">`
   :/^Align /.test(k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="-50" max="50" step="0.1" value="${esc(val(k))}">`
@@ -576,7 +579,7 @@ function game(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{},val=k
   :GSIZE.some(x=>x[0]==k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="200" step="0.1" placeholder="n/a" value="${esc(val(k))}">`
   :k=='Light Orientation'?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="-360" max="360" step="0.1" value="${esc(val(k))}">`
   :k=='Light Inclination'?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="90" step="0.1" value="${esc(val(k))}">`
-  :`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="numeric" min="${k=='Backdrop'?1:0}" max="${k=='Backdrop'?6:100}" step="1" value="${esc(val(k))}">`}</div>`};
+  :`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="numeric" min="${k=='Backdrop'?1:0}" max="${k=='Backdrop'?6:100}" step="1" value="${esc(val(k))}">`}${c.gm?.df?.includes(k)?'<span class="dft" title="Never set in the course file, so the game uses its own value">(default)</span>':''}</div>`};
  // Alignment adds the bunker check's date and bunker count, what to do with the numbers, and (PC) Read bunker check and
  // the HD Courses folder link (alwire())
  const PC=!matchMedia('(hover:none)').matches,canDir=PC&&!window.OKW_PREVIEW&&'showDirectoryPicker' in window;
@@ -838,12 +841,15 @@ async function coursefiles(dir){const out=[],conv=n=>n.toLowerCase()=='_00new co
  for await(const [n,h] of dir.entries()){if(h.kind=='file'){if(/\.course$/i.test(n))out.push({h,where:dir.name})}
   else if(n.toLowerCase()=='published')await walk(h,n,false);else if(conv(n))await walk(h,n,true)}
  return out}
+// "50 (default)" (owner, Dec 17 2026): the file holds -1 = never set, so the game uses its own value. c.gm.df lists those boxes
+// (import_game_settings.defaults()); the tag shows until the box is changed here, and the number alone goes in the CSV.
+const isdf=(c,k,mine)=>!!c.gm?.df?.includes(k)&&!(k in mine);
 function gprint(c){const g=c.gm||{},base=gbase(c),mine=gstore.get()[c.s]||{};let ed=false;
  // alignment isn't in his workbook, so a reading from this browser gets no ✱
  const raw=k=>String((k in mine?mine[k]:base[k])??'').trim(),cs=x=>CIRC[+x]||(x=='None'?'—':x);
  const v=k=>{if(k[0]=='='){const p=s=>`Path ${k.slice(1)} ${s}`,ks=['Width','Edge','Slot','Edge Slot'].map(p);if(!ks.some(raw))return '<span class="blank"></span>';
    const own=ks.some(q=>q in mine);if(own)ed=true;return esc(`${raw(ks[0])||'?'}/${raw(ks[1])||'–'} ${cs(raw(ks[2]))||'?'}/${cs(raw(ks[3]))||'–'}`)+(own?'<sup>✱</sup>':'')}
-  let x=raw(k);if(!x)return '<span class="blank"></span>';if(k=='Align Checked')x=fday(x);const own=k in mine&&!/^Align /.test(k);if(own)ed=true;return esc(x)+(own?'<sup>✱</sup>':'')};
+  let x=raw(k);const df=isdf(c,k,mine)?'<i class="pdf">(default)</i>':'';if(!x)return df||'<span class="blank"></span>';if(k=='Align Checked')x=fday(x);const own=k in mine&&!/^Align /.test(k);if(own)ed=true;return esc(x)+(own?'<sup>✱</sup>':'')+(df&&' '+df)};
  const pub={you:'Published by Oklahoma Course Workshop',others:'Published by another designer'}[g.pub]||'Not published yet';
  const rows=GPRINT.map(([t,fs])=>`<dt>${t}</dt><dd>${fs.map(([l,k])=>`<span>${l?esc(l)+' ':''}<b>${v(k)}</b></span>`).join('')}</dd>`).join('');
  const tg=c.tgc?`<p class="pgtgc">TGC hole name filter: <b>${esc(c.tgc.f||'none yet')}</b>${c.tgc.st=='ready'?'':` (${TGCST[c.tgc.st].toLowerCase()} first)`}</p>`:'';
@@ -876,6 +882,20 @@ function bigpic(src,alt,back,list,at){let v=$('bpz');
  v.hidden=false;document.body.classList.add('bpzon');history.pushState({bpz:1},'');v.querySelector('.bpzx').focus()}
 // ---- pictures with Add / Delete (owner, Dec 22 2026: "only mine with way to add/delete", "on fantasy" too; the same code in both
 // sites' app.js). The buttons show only on his PC's local server (Build Kit\\fresh_server.py + pictures.py); visitors only see pictures.
+// ---- Video tab (owner, Dec 15 2026: "put choctaw creek video ... on the to-do list"): "video" in courses.json, the same player as the
+// fantasy site: YouTube's privacy mode, put in only while the tab is open; our own Full screen button (fills the window where the
+// browser refuses real full screen; ×, Esc or Back close it).
+const vbig=on=>{const f=document.querySelector('#vv .vframe');if(!f)return;f.classList.toggle('vbig',on);document.body.classList.toggle('vbigon',on);
+ if(on)history.pushState({vbig:1},'');else if(history.state&&history.state.vbig)history.back()};
+function vfull(){const f=document.querySelector('#vv .vframe');if(!f)return;let done=false;
+ document.addEventListener('fullscreenchange',()=>{done=true},{once:true});
+ try{const p=f.requestFullscreen&&f.requestFullscreen();if(p&&p.catch)p.catch(()=>{if(!done){done=true;vbig(true)}})}catch(e){}
+ setTimeout(()=>{if(!done&&!document.fullscreenElement){done=true;vbig(true)}},400)}
+function vidshow(c,on){const v=$('vv');if(!v)return;if(!on&&document.querySelector('#vv .vbig'))vbig(false);on=on&&!!c.vid;v.hidden=!on;
+ v.innerHTML=on?`<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(c.vid)}?rel=0&amp;modestbranding=1" title="${esc(c.n)} showcase video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><button class="vx" type="button" aria-label="Close full screen">×</button></div><button class="btn vfs" type="button">⛶ Full screen</button><p class="muted">${esc(c.n)} showcase · plays from YouTube.</p>`:'';
+ if(on){v.querySelector('.vfs').onclick=vfull;v.querySelector('.vx').onclick=()=>vbig(false)}
+ if(!window._vbigWired){window._vbigWired=1;addEventListener('keydown',e=>{if(e.key=='Escape'&&document.querySelector('.vbig'))vbig(false)});
+  addEventListener('popstate',()=>{const f=document.querySelector('.vbig');if(f){f.classList.remove('vbig');document.body.classList.remove('vbigon')}})}}
 async function picsrv(){if(!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return false;
  try{return (await fetch('pictures/ok',{headers:{'X-OKW':'1'}})).ok}catch{return false}}
 function picwire(box,o){let can=false,arm=-1,tm,busy=false,msg='',v='';
@@ -902,7 +922,7 @@ function gwire(c){alprune(c);const base=gbase(c),box=$('vg');
   box.querySelectorAll('tr[data-p]').forEach(tr=>{const n=tr.dataset.p,s=+box.querySelector(`[data-k="Path ${n} Slot"]`).value,e=+box.querySelector(`[data-k="Path ${n} Edge Slot"]`).value,x=s&&e&&e<s;
    tr.classList.toggle('bad',!!x);if(x)bad.push(`${PKINDS.find(p=>p[0]==n)[1]}: edge ${CIRC[e]} is above its path ${CIRC[s]}`)});
   o.textContent=bad.length?'✗ '+bad.join(' · '):''}
- function mark(){const m=gstore.get()[c.s]||{},n=Object.keys(m).filter(k=>!ALX.includes(k)).length;box.querySelectorAll('[data-k]').forEach(i=>i.classList.toggle('ed',i.dataset.k in m));$('grs').hidden=!n;$('gst').textContent=n?`${n} ${n==1?'change':'changes'} saved in this browser`:'';pcheck();
+ function mark(){const m=gstore.get()[c.s]||{},n=Object.keys(m).filter(k=>!ALX.includes(k)).length;box.querySelectorAll('[data-k]').forEach(i=>{i.classList.toggle('ed',i.dataset.k in m);i.parentNode.classList.toggle('df',isdf(c,i.dataset.k,m))});$('grs').hidden=!n;$('gst').textContent=n?`${n} ${n==1?'change':'changes'} saved in this browser`:'';pcheck();
   box.querySelectorAll('.tsw').forEach(s=>{const x=s.nextElementSibling;if(x)s.style.background=GTCOL[x.value]||'transparent'})}
  box.oninput=e=>{const k0=e.target.dataset.k;if(!k0)return;const all=gstore.get(),m=all[c.s]||{},v=e.target.value.trim();
   const p={'Green Texture':'Tee Texture','Tee Texture':'Green Texture'}[k0];if(p){const o=box.querySelector(`[data-k="${p}"]`);if(o)o.value=e.target.value}  // green and tee texture are one game setting
@@ -1027,7 +1047,7 @@ async function kit(){
  K.innerHTML=`<a class="back" id="back" href="index.html">← Back to courses</a><p class="crumb"><a href="index.html">All courses</a> / ${esc(c.r)} / ${esc(c.ci)}</p><h1>${esc(c.n)}</h1>
  <p class="sum">${c.st!='Active'?`<span class="lost ${c.st}">${c.st=='Unconfirmed'?'Not Confirmed':c.st}</span> `:''}${[c.h?c.h+' holes':'',c.p?'par '+c.p:'',c.y?fmt(c.y)+' yards':''].filter(Boolean).join(', ')}${c.ci?' in '+esc(c.ci):''}.</p>
  <div class="acts"><button class="btn go" onclick="print()">Print build sheet</button>${PC?sclink(c,'btn','Download scorecard'):''}${PC&&c.img?`<a class="btn" href="img/holes/${c.s}.jpg" download="${esc(c.n.replace(/[\\/:*?"<>|]/g,''))} course preview.jpg">Download Course Preview</a>`:''}${!PHONE&&c.la&&!c.md&&['Aerial only','None','Partial hole map'].includes(c.lay)?`<a class="btn" href="draw.html?c=${c.s}">Draw hole map</a>`:!PHONE&&c.la?`<a class="btn" href="draw.html?c=${c.s}" title="Open the hole editor to fix this course's greens, fairways, tees, bunkers, paths and water for your own TGC file (Open .osm file or Load from OSM, then Save for TGC)">Edit shapes</a>`:''}${!PHONE&&c.la&&!c.md?'<button class="btn" id="mapck" type="button" title="Is the tracing on this device ready for Full OSM?">Check my map</button>':''}${PC&&c.ob&&!c.x?'<button class="btn" id="osmck" type="button">Check OpenStreetMap</button>':''}${c.lidar.length?`<a class="btn" href="#lidar">Point cloud files, EPSG ${c.pe}</a>`:''}</div><p class="osmst" id="osmst" role="status" hidden></p>
- <div class="lead"><figure class="view"><div class="vt">${c.img?`<button aria-pressed="true" data-v="holes">Hole map</button><button aria-pressed="false" data-v="aerial">Clean aerial</button>${c.pin?'<button aria-pressed="false" data-v="pin">Satellite pin</button>':''}`:'<button aria-pressed="true" data-v="none">Aerial</button>'}<button aria-pressed="false" data-v="game">Game</button><button aria-pressed="false" data-v="pics"${(c.pics||[]).length?'':' hidden'}>Pictures</button></div><div id="vq" hidden role="region" aria-label="Pictures of ${esc(c.n)}"></div><div id="vg" hidden role="region" aria-label="PGA Tour 2K25 settings for ${esc(c.n)}">${game(c)}</div>${c.img?`<img id="vi" width="1200" height="900" src="img/holes/${c.s}.jpg" alt="Aerial of ${esc(c.n)} with mapped holes"><div id="vh" hidden role="region" aria-label="Zoomable hole map of ${esc(c.n)}"></div>${c.pin?`<div id="vf" hidden role="region" aria-label="Satellite map with the pin for ${esc(c.n)}"></div>`:''}<figcaption><span id="vc">${c.lay=='Traced hole map'?`${c.mapped} holes traced by hand on this aerial. Routes are approximate; check them against the course before building.`:c.mapped?`${c.mapped} numbered tees mapped. White lines are hole routes; shaded areas are fairways, greens, tees and bunkers.`:'No hole routes mapped here yet, so this is the plain aerial.'}${c.size?` Area shown is about ${c.size[0]} by ${c.size[1]} km.`:''}${c.geo?' Location comes from the street address and may be off.':''}<span id="vz" hidden> ${PC?'Click the map, then scroll to zoom; drag to move.':'Drag with one finger to move the map; pinch to zoom. Scroll the page outside the map.'}</span></span>${c.pin?`<span id="vp" hidden>Satellite map centered on this course's Google Earth pin. Click the flag or this link: <a href="${earth}" target="_blank" rel="noopener">Open the pin in Google Earth</a></span>`:''}</figcaption>`:'<div class="none" id="vn">No location on record, so there is no aerial for this course.</div>'}</figure>
+ <div class="lead"><figure class="view"><div class="vt">${c.img?`<button aria-pressed="true" data-v="holes">Hole map</button><button aria-pressed="false" data-v="aerial">Clean aerial</button>${c.pin?'<button aria-pressed="false" data-v="pin">Satellite pin</button>':''}`:'<button aria-pressed="true" data-v="none">Aerial</button>'}<button aria-pressed="false" data-v="game">Game</button><button aria-pressed="false" data-v="pics"${(c.pics||[]).length?'':' hidden'}>Pictures</button>${c.vid?'<button aria-pressed="false" data-v="video">Video</button>':''}</div><div id="vv" hidden></div><div id="vq" hidden role="region" aria-label="Pictures of ${esc(c.n)}"></div><div id="vg" hidden role="region" aria-label="PGA Tour 2K25 settings for ${esc(c.n)}">${game(c)}</div>${c.img?`<img id="vi" width="1200" height="900" src="img/holes/${c.s}.jpg" alt="Aerial of ${esc(c.n)} with mapped holes"><div id="vh" hidden role="region" aria-label="Zoomable hole map of ${esc(c.n)}"></div>${c.pin?`<div id="vf" hidden role="region" aria-label="Satellite map with the pin for ${esc(c.n)}"></div>`:''}<figcaption><span id="vc">${c.lay=='Traced hole map'?`${c.mapped} holes traced by hand on this aerial. Routes are approximate; check them against the course before building.`:c.mapped?`${c.mapped} numbered tees mapped. White lines are hole routes; shaded areas are fairways, greens, tees and bunkers.`:'No hole routes mapped here yet, so this is the plain aerial.'}${c.size?` Area shown is about ${c.size[0]} by ${c.size[1]} km.`:''}${c.geo?' Location comes from the street address and may be off.':''}<span id="vz" hidden> ${PC?'Click the map, then scroll to zoom; drag to move.':'Drag with one finger to move the map; pinch to zoom. Scroll the page outside the map.'}</span></span>${c.pin?`<span id="vp" hidden>Satellite map centered on this course's Google Earth pin. Click the flag or this link: <a href="${earth}" target="_blank" rel="noopener">Open the pin in Google Earth</a></span>`:''}</figcaption>`:'<div class="none" id="vn">No location on record, so there is no aerial for this course.</div>'}</figure>
  <aside class="rail"><h2>What's ready</h2><ul class="check">
  ${ck(c.card=='Full'?'y':c.card=='None'?'n':'p','Scorecard',c.card=='Full'?`Hole by hole, ${c.csrc=='OpenGolfAPI'?'database record':c.csrc.toLowerCase()+' source'}`:c.card)}
  ${ck(c.lay=='Full hole map'?'y':c.lay=='Partial hole map'||c.lay=='Traced hole map'?'p':'n','Hole map',c.lay=='Traced hole map'?'Traced from the aerial, approximate':c.lay)}
@@ -1052,7 +1072,7 @@ async function kit(){
  <section class="sec two"><div><h2>Course facts</h2><dl class="facts">${facts.map(f=>`<dt>${f[0]}</dt><dd>${esc(f[1])}</dd>`).join('')}${c.nb?`<dt>Nearby (10 mi)</dt><dd class="nb">${c.nb.map(n=>`<a href="course.html?c=${encodeURIComponent(n[0])}">${esc(n[1])}</a> (${n[2]} mi)`).join(', ')}</dd>`:''}</dl></div><div><h2>Reference links</h2><ul class="lk">${links.map(l=>`<li><a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}</a><small>${esc(l[2])}</small></li>`).join('')}</ul></div></section>
  ${c.note&&c.st!='Active'?`<section class="sec"><h2>Data note</h2><p>${esc(c.note)}</p></section>`:''}
  ${c.cnote||c.pnote?`<section class="sec cnotes"><h2>Scorecard notes</h2>${[c.cnote,c.pnote].filter(Boolean).map(t=>`<p>${esc(t)}</p>`).join('')}</section>`:''}`;
- document.querySelectorAll('.vt button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.vt button').forEach(x=>x.setAttribute('aria-pressed',x==b));const v=b.dataset.v,pin=v=='pin',pq=v=='pics',gm=v=='game'||pq;
+ document.querySelectorAll('.vt button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.vt button').forEach(x=>x.setAttribute('aria-pressed',x==b));const v=b.dataset.v,pin=v=='pin',pq=v=='pics',gm=v=='game'||pq||v=='video';vidshow(c,v=='video');
   $('vg').hidden=v!='game';$('vq').hidden=!pq;if($('vn'))$('vn').hidden=gm;if(!c.img)return;
   $('vi').hidden=pin||gm;$('vc').hidden=pin||gm;$('vh').hidden=true;$('vz').hidden=true;if(c.pin){$('vf').hidden=!pin;$('vp').hidden=!pin}
   if(pin)pinmap(c.pin);else if(v=='holes')holemap(c);else if(!gm)$('vi').src=`img/${v}/${c.s}.jpg`});
