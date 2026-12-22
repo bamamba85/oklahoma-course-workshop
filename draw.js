@@ -7,9 +7,9 @@
 // reported in red, never silently (owner, Dec 1 2026: finished cart paths and tidy work on Cedar Ridge were lost).
 (async function draw(){
  const slug=new URLSearchParams(location.search).get('c'),st=$('dst');
- // computer only (owner, Nov 8 2026): on a phone or tablet (no mouse pointer) show a note, load no map or tools
- if(matchMedia('(hover:none)').matches){const ok=slug&&/^[a-z0-9-]+$/.test(slug);
-  document.body.innerHTML=`<main class="sec" style="padding:24px 16px;max-width:560px"><a class="back" href="${ok?'course.html?c='+slug:'index.html'}">← Back to ${ok?'course':'courses'}</a><h1>Draw hole map</h1><p>The hole editor works on a computer only. Open this page on your PC.</p></main>`;
+ // computers, Chromebooks and tablets (owner, Dec 22 2026; computers only before): a phone gets a note, no map or tools
+ if(PHONE){const ok=slug&&/^[a-z0-9-]+$/.test(slug);
+  document.body.innerHTML=`<main class="sec" style="padding:24px 16px;max-width:560px"><a class="back" href="${ok?'course.html?c='+slug:'index.html'}">← Back to ${ok?'course':'courses'}</a><h1>Draw hole map</h1><p>The Map Editor needs a bigger screen. Open this page on a computer or tablet.</p></main>`;
   document.body.classList.remove('draw');return}
  if(!slug||!/^[a-z0-9-]+$/.test(slug)){st.textContent='No course chosen. Open this from a course page.';return}
  let c;try{c=await fetch(`data/c/${slug}.json`).then(r=>{if(!r.ok)throw 0;return r.json()})}catch{st.textContent='That course was not found.';return}
@@ -47,6 +47,7 @@
  addEventListener('beforeunload',e=>{const r=unsaved||TRACE.risky();if(leaving&&!r)return;if(r||window.okwFeaturesApi?.drawing?.()){e.preventDefault();e.returnValue=''}});
  // zoom to 20 in half steps for fine placement; sharper NAIP photos from zoom 17 (imagery() in app.js)
  const map=L.map('dmap',{zoomControl:true,doubleClickZoom:false,maxZoom:23,zoomSnap:.5,zoomDelta:.5,wheelPxPerZoomLevel:120}).setView([c.la,c.lo],16);
+ const T=okwTouch(map,t=>{st.textContent=t});
  imagery(map,23);  // 23 for fine shape tracing (owner, Nov 24 2026); the photo is just enlarged past 18
  // a partly mapped course: show its OpenStreetMap shapes, and start from its numbered OSM holes the first time
  mine.osm=mine.osm||[];
@@ -62,10 +63,10 @@
  const done=Object.values(R).flat();if(done.length>1)map.fitBounds(L.latLngBounds(done),{padding:[40,40]});
  const layer=L.layerGroup().addTo(map);
  // Hole lines on/off (owner, Nov 24 2026): hides the hole lines and tee/green dots while tracing shapes under them
- const lines=on=>{on?layer.addTo(map):map.removeLayer(layer);const b=$('dlines');b.setAttribute('aria-pressed',on);b.textContent=on?'Hole lines on':'Hole lines off'};
+ const lines=on=>{on?layer.addTo(map):map.removeLayer(layer);if(on)render();const b=$('dlines');b.setAttribute('aria-pressed',on);b.textContent=on?'Hole lines on':'Hole lines off'};
  $('dlines').onclick=()=>lines(!map.hasLayer(layer));
  const yards=p=>Math.round(p.slice(1).reduce((s,q,i)=>s+L.latLng(p[i]).distanceTo(L.latLng(q)),0)*1.0936);
- const icon=(cls,html,sz)=>L.divIcon({className:'',html:`<div class="${cls}" style="width:${sz}px;height:${sz}px">${html}</div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
+ const icon=(cls,html,sz)=>{const S=T.coarse?Math.max(sz,34):sz;return L.divIcon({className:'',html:`<div style="width:${S}px;height:${S}px;display:flex;align-items:center;justify-content:center"><div class="${cls}" style="width:${sz}px;height:${sz}px;flex:none">${html}</div></div>`,iconSize:[S,S],iconAnchor:[S/2,S/2]})};
  function chips(){const box=$('dholes');box.textContent='';
   card.forEach(h=>{const p=R[h.n],b=document.createElement('button');b.type='button';const ok=p&&p.length>=2;b.className='hc'+(h.n==sel?' on':'')+(ok?'':' todo');
    let txt='not placed';if(ok){const y=yards(p),d=h.yd?y-h.yd:null;txt=`${y} yd`+(d==null?'':` <span class="${Math.abs(d)<=25?'ok':Math.abs(d)<=60?'mid':'bad'}">${d>0?'+':''}${d}</span>`)}
@@ -76,15 +77,17 @@
  function render(){layer.clearLayers();
   const order=[...card.filter(h=>h.n!=sel),...card.filter(h=>h.n==sel)];
   for(const h of order){const p=R[h.n];if(!p||!p.length)continue;const on=h.n==sel;
-   if(p.length>1){L.polyline(p,{color:'#000',opacity:.45,weight:on?8:6,interactive:false}).addTo(layer);
-    const ln=L.polyline(p,{color:on?'#FFD84A':'#fff',weight:on?4:3}).addTo(layer);
+   if(p.length>1){L.polyline(p,{color:'#000',opacity:.45,weight:on?8:6,interactive:false}).addTo(layer).okw=h.n;
+    const ln=L.polyline(p,{color:on?'#FFD84A':'#fff',weight:on?4:3}).addTo(layer);ln.okw=h.n;
     ln.on('click',e=>{L.DomEvent.stopPropagation(e);if(FT?.busy()){FT.click(e.latlng);return}if(placing){place(e.latlng);return}sel=h.n;let best=1,bd=1e18;const pt=map.latLngToLayerPoint(e.latlng);
      for(let i=1;i<p.length;i++){const d=L.LineUtil.pointToSegmentDistance(pt,map.latLngToLayerPoint(p[i-1]),map.latLngToLayerPoint(p[i]));if(d<bd){bd=d;best=i}}
      p.splice(best,0,[e.latlng.lat,e.latlng.lng]);save();render()})}
    p.forEach((q,i)=>{const first=i==0,last=i==p.length-1&&p.length>1;
-    const m=L.marker(q,{draggable:true,autoPan:true,zIndexOffset:on?1000:0,icon:first?icon('tee'+(on?' on':''),h.n,28):last?icon('grn','',22):icon('bend','',14)}).addTo(layer);
-    m.on('dragstart',()=>{sel=h.n});m.on('drag',e=>{const ll=e.target.getLatLng();p[i]=[ll.lat,ll.lng];layer.eachLayer(x=>{if(x instanceof L.Polyline&&x.getLatLngs().length==p.length)x.setLatLngs(p)})});
-    m.on('dragend',()=>{save();render()});m.on('click',e=>{if(FT?.busy()){FT.click(e.latlng);return}if(placing){place(e.latlng);return}if(sel!=h.n){sel=h.n;render()}});
+    const m=L.marker(q,{zIndexOffset:on?1000:0,icon:first?icon('tee'+(on?' on':''),h.n,28):last?icon('grn','',22):icon('bend','',14)}).addTo(layer);
+    T.press(m.getElement(),()=>{if(FT?.busy()||placing)return null;const o=p[i].slice();
+     return {start(){sel=h.n},move(ll,e,d){p[i]=[o[0]+d[0],o[1]+d[1]];m.setLatLng(p[i]);layer.eachLayer(x=>{if(x instanceof L.Polyline&&x.okw==h.n)x.setLatLngs(p)})},
+      end(){save();render()},cancel(){p[i]=o;render()}}},{pan:true,menu:!first&&!last});
+    m.on('click',e=>{if(FT?.busy()){FT.click(e.latlng);return}if(placing){place(e.latlng);return}if(sel!=h.n){sel=h.n;render()}});
     if(!first&&!last)m.on('contextmenu',()=>{p.splice(i,1);save();render()})})}
   chips();hint()}
  // Add hole: the map switches to crosshairs; the next two clicks are the tee and the green.
@@ -121,7 +124,7 @@
  // (c.tgc): "Course 1", the TGC hole name filter text, so TGC Designer Tools and update_hole_map.py pick the right holes
  const sub=c.n.includes(' – ')?c.n.split(' – ').slice(1).join(' – '):'',pre=c.tgc?.f||sub;
  // shape tracing (features.js, Nov 24 2026): greens, fairways, bunkers, water, buildings, paths; Save for TGC
- if(window.okwFeatures)FT=okwFeatures({map,c,slug,mine,save,st,card,R,pre,redraw:()=>render(),undo:history_,arrows,placing:()=>placing,stopPlacing:()=>{if(R[sel]?.length==1){delete R[sel];save()}setPlacing(false);render()}});
+ if(window.okwFeatures)FT=okwFeatures({map,c,slug,mine,save,st,card,R,pre,T,redraw:()=>render(),undo:history_,arrows,placing:()=>placing,stopPlacing:()=>{if(R[sel]?.length==1){delete R[sel];save()}setPlacing(false);render()}});
  render();
  // from here on, changes save. Holes put on the map by opening the page aren't an edit
  stored=body();live=true;H.start();

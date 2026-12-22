@@ -5,7 +5,7 @@
 // with "Load from OSM" keep their OpenStreetMap id (o) so a later JOSM upload can leave them out.
 // Tags are the ones TGC Designer Tools reads (OSMTGC.py).
 function okwFeatures(D){
- const {map,c,slug,mine,save,st}=D,$b=id=>document.getElementById(id);
+ const {map,c,slug,mine,save,st,T}=D,$b=id=>document.getElementById(id);
  // listed (and so the buttons ordered) like the stacking, bottom to top (owner, Nov 24 2026)
  // power lines (owner, Nov 24 2026): drawn nowhere in the game, but TGC Designer Tools (his copy) keeps LiDAR "trees"
  // off them; the wires show up in the LiDAR as a row of trees
@@ -32,8 +32,8 @@ function okwFeatures(D){
  // (owner, Dec 1 2026: it should move only the OpenStreetMap / unshifted-photo shapes).
  const atLidar=()=>!!(PSHIFT.e||PSHIFT.n)||['dlidpic','dground'].some(i=>$b(i)?.getAttribute('aria-pressed')=='true');
  map.createPane('feat').style.zIndex=380;
- const lay=L.layerGroup().addTo(map),hlay=L.layerGroup().addTo(map);let hg=null;
- let mode=null,pts=[],sel=-1,dsel=-1,joining=false,skipClick=false,nudge=null,ghostDraw=null,chg=null;
+ const lay=L.layerGroup().addTo(map),slay=L.layerGroup().addTo(map),hlay=L.layerGroup().addTo(map);let hg=null,drawn=null,tapAt=null;  // every shape; the selected or half-drawn one; its size handles
+ let mode=null,pts=[],sel=-1,dsel=-1,joining=false,nudge=null,ghostDraw=null,chg=null;
  // stacking order, bottom to top (owner, Nov 24 2026): buildings, creeks/water, rough, range, fairway, paths, tees, bunkers, greens
  const RANK={power:9,building:0,clubhouse:0,creek:1,water:1,rough:2,parking:2,driving_range:3,fairway:4,road:5,path:5,cartpath:5,tee:6,bunker:7,green:8};
  // Alt+click picks the shape underneath (owner, Nov 25 2026: Oak Tree East has grass islands inside a bunker that the
@@ -43,7 +43,7 @@ function okwFeatures(D){
   const near=g=>g.some((a,i)=>{if(!i)return false;const b=g[i-1],ax=(a[1]-P[1])*k*111320,ay=(a[0]-P[0])*110540,bx=(b[1]-P[1])*k*111320,by=(b[0]-P[0])*110540,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy||1e-9,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L2));return Math.hypot(ax+t*dx,ay+t*dy)<3});
   const hit=F.map((f,i)=>i).filter(i=>{const f=F[i],g=sm(f.k,f.g);return K[f.k].line?near(g):inside(g)}).sort((a,b)=>(RANK[F[b].k]??9)-(RANK[F[a].k]??9)||b-a);
   if(!hit.length)return false;const at=hit.indexOf(sel),next=hit[at<0?(hit.length>1?1:0):(at+1)%hit.length];
-  sel=next;dsel=-1;joining=false;render();st.textContent=`${K[F[sel].k].t} selected (${hit.indexOf(sel)+1} of ${hit.length} shapes here; Alt+click again for the next one down). `+st.textContent.replace(/^[^.]*selected[^.]*\. /,'');return true}
+  sel=next;dsel=-1;joining=false;render();st.textContent=`${K[F[sel].k].t} selected (${hit.indexOf(sel)+1} of ${hit.length} shapes here; ${T.coarse?'Shape under':'Alt+click'} again for the next one down). `+st.textContent.replace(/^[^.]*selected[^.]*\. /,'');return true}
  // how far the selected shape has been moved (drag or arrow keys), in metres, shown on the status line
  // also shown on the map just above the shape (owner, Nov 25 2026: looked for it at the bottom; the message line is
  // at the top), fading 4 s after the last move
@@ -70,12 +70,12 @@ function okwFeatures(D){
  const row=$b('dfeat');
  // buttons top-of-stack first (owner, Nov 24 2026): Green, Bunker, Tee ... Building
  row.innerHTML='<span class="flab">Shapes:</span>'+Object.entries(K).reverse().map(([k,v])=>`<button class="btn fk" type="button" data-k="${k}"><i style="background:${v.line?sty(k).color:sty(k).fillColor};border-color:${sty(k).color}"></i>${v.t}</button>`).join('')
-  +'<button class="btn" id="fdone" type="button" hidden>Finish shape</button><button class="btn" id="fcorner" type="button" hidden aria-pressed="false" title="Make the picked dot a sharp corner (C); press again to round it">Sharp corner</button><button class="btn" id="fsm" type="button" hidden title="Even out the dots of the selected shape so bumps flatten; no dots added (Undo puts it back)">Smooth</button><button class="btn" id="ffew" type="button" hidden title="Thin out dots that add little to the selected shape (Undo puts them back)">Fewer dots</button><button class="btn" id="fjoin" type="button" hidden title="Then click another line of the same type: the two become one line, joined at their nearest ends">Join</button><button class="btn" id="fjall" type="button" hidden title="Join every piece of this line type whose end touches the end of another piece (within 3 m)">Join all touching</button><button class="btn" id="fsplit" type="button" hidden title="Cut the line in two at the picked (red) dot">Split here</button><button class="btn" id="fcopy" type="button" hidden title="Make a copy of the selected shape beside it, then drag the copy into place (Ctrl+C, then Ctrl+V puts a copy where the pointer is)">Copy shape</button><button class="btn" id="fdel" type="button" hidden>Delete shape</button>'
+  +'<button class="btn" id="fdone" type="button" hidden>Finish shape</button><button class="btn" id="fcorner" type="button" hidden aria-pressed="false" title="Make the picked dot a sharp corner (C); press again to round it">Sharp corner</button><button class="btn" id="fsm" type="button" hidden title="Even out the dots of the selected shape so bumps flatten; no dots added (Undo puts it back)">Smooth</button><button class="btn" id="ffew" type="button" hidden title="Thin out dots that add little to the selected shape (Undo puts them back)">Fewer dots</button><button class="btn" id="fjoin" type="button" hidden title="Then click another line of the same type: the two become one line, joined at their nearest ends">Join</button><button class="btn" id="fjall" type="button" hidden title="Join every piece of this line type whose end touches the end of another piece (within 3 m)">Join all touching</button><button class="btn" id="fsplit" type="button" hidden title="Cut the line in two at the picked (red) dot">Split here</button><button class="btn" id="fcopy" type="button" hidden title="Make a copy of the selected shape beside it, then drag the copy into place (Ctrl+C, then Ctrl+V puts a copy where the pointer is)">Copy shape</button><button class="btn" id="fdotx" type="button" hidden>Remove dot</button><button class="btn" id="funder" type="button" hidden>Shape under</button><button class="btn" id="fdel" type="button" hidden>Delete shape</button>'
   +'<span class="fsp"></span><button class="btn" id="fwire" type="button" title="Pick your TGC build (.course): finds overhead wires from the straight rows of LiDAR trees they leave, and adds them here as power lines">Check wires</button><button class="btn" id="fopen" type="button">Open .osm file</button><button class="btn" id="fload" type="button">Load from OSM</button><button class="btn go" id="ftgc" type="button">Save for TGC</button>';
  // Shapes on/off: his traced shapes (owner, Nov 24 2026); the guide's background shapes have their own Background button
  {const sb=$b('dshp');sb.hidden=false;sb.title='Your traced shapes';
   sb.onclick=()=>{const was=sb.getAttribute('aria-pressed')!='false';
-   sb.setAttribute('aria-pressed',!was);sb.textContent=was?'Shapes off':'Shapes on';[lay,hlay].forEach(l=>was?map.removeLayer(l):l.addTo(map))}}
+   sb.setAttribute('aria-pressed',!was);sb.textContent=was?'Shapes off':'Shapes on';[lay,slay,hlay].forEach(l=>was?map.removeLayer(l):l.addTo(map));if(!was){drawn=null;render()}}}
  const showShapes=()=>{const sb=$b('dshp');if(sb.getAttribute('aria-pressed')=='false')sb.click()};
  // LIDAR view (owner, Nov 24 2026): swap the photo for USGS's shaded LIDAR ground (3DEP 1 m elevation, "Hillshade
  // Gray"), so bunkers can be placed on their dips and greens on their crowns: the photo and the ground can be a few
@@ -211,8 +211,13 @@ function okwFeatures(D){
    else{shiftAll(+a.e,+a.n,1);mine.lined={e:+a.e,n:+a.n,at:new Date().toISOString(),osm:a.osm||''};
     msg=`Lined up: everything moved ${alt(a)}. Click Save for TGC for the new file and leave the CFS Alignment Viewer at 0. Tracing on LIDAR view / LIDAR picture now matches.`}
    save();D.redraw();render();lname();st.textContent=msg}}
+ const pad=document.createElement('div');pad.className='npad';pad.hidden=true;pad.innerHTML=[['n','▲','north'],['w','◀','west'],['e','▶','east'],['s','▼','south']].map(([d,a,t])=>`<button type="button" data-d="${d}" aria-label="Nudge ${t}">${a}</button>`).join('');
+ {const C=L.control({position:'bottomright'});C.onAdd=()=>{const d=L.DomUtil.create('div');d.append(pad);L.DomEvent.disableClickPropagation(d);return d};if(T.coarse)C.addTo(map)}
  const count=()=>{const n={};F.forEach(f=>n[f.k]=(n[f.k]||0)+1);return Object.entries(n).map(([k,v])=>`${v} ${K[k].t.toLowerCase()}${v>1&&k!='water'?'s':''}`).join(', ')};
- function hint(){if(mode){const v=K[mode],need=v.line?2:3;st.textContent=`${v.t}: click points around it`+(pts.length>=need?(v.line?'. Click Finish (or Enter) at the end.':'. Click the first point (or Enter) to close it.'):'.')+' Backspace removes the last point, Esc cancels.';return}
+ function touchHint(){if(mode){const v=K[mode],n=v.t;return `${n}: tap points around it. `+(pts.length>=(v.line?2:3)?(v.line?'Tap Finish shape at the end. ':'Tap the first point (or Finish shape) to close it. '):'')+`The left round arrow takes back a point; tap ${n} again to cancel.`}
+  const f=F[sel],v=K[f.k];return `${v.t} selected${f.o?' (from OpenStreetMap)':''}. `+(joining?`Now tap the ${v.t.toLowerCase()} to join onto this one, or tap the map to stop.`:extending()?'End picked: tap the map to carry the line on from here. Tap the red dot to stop.':dsel>=0?'Dot picked: drag it, or use the buttons above. Tap it again to let it go.'
+   :`Drag inside it or use the arrows to move it; drag its dots; tap its edge to add a dot; tap a dot to pick it.${v.line?'':` Size ${sizeTxt(f)} (width × length): square handles resize, the round one turns.`} Tap the map to let go.`)}
+ function hint(){if(T.coarse&&(mode||sel>=0)){st.textContent=touchHint();return}if(mode){const v=K[mode],need=v.line?2:3;st.textContent=`${v.t}: click points around it`+(pts.length>=need?(v.line?'. Click Finish (or Enter) at the end.':'. Click the first point (or Enter) to close it.'):'.')+' Backspace removes the last point, Esc cancels.';return}
   if(sel>=0){const f=F[sel];st.textContent=`${K[f.k].t} selected${f.o?' (from OpenStreetMap)':''}. `+(joining?`Now click the ${K[f.k].t.toLowerCase()} to join onto this one. Esc or click the map to stop.`:extending()?'End picked: click the map to carry the line on from here. Esc or click the red dot to stop; Delete removes it.':dsel>=0?'Dot picked: press Delete to remove it, drag it'+(K[f.k].line?', or Split here to cut the line in two there.':'.'):K[f.k].line?`Drag inside it to move it whole (arrow keys nudge 0.25 m, Shift 1 m). Drag its dots to adjust, click an END dot to carry the line on, click a dot then Delete to remove it or Split here to cut the line there (click the line to add a dot). ${f.g.length} dots.`:`Drag inside it to move it whole (arrow keys nudge 0.25 m, Shift 1 m). Drag its dots to adjust, click its edge to add a dot, click a dot then Delete (or right-click it) to remove it. ${f.g.length} dots. Size ${sizeTxt(f)} (width × length): drag the square handles to resize, the round one to turn; keys [ ] width, , . length, + − both.`);return}
   st.textContent=F.length?`Shapes drawn: ${count()}. Pick a shape type to draw another, or click a shape to edit it.`:'Pick a shape type (Green, Fairway ...) and click points around it on the photo.'}
  // the type being drawn, or the selected shape's type, is highlighted (owner, Nov 24 2026)
@@ -220,51 +225,59 @@ function okwFeatures(D){
   const cd=cdot();$b('fcorner').hidden=!cd;$b('fcorner').setAttribute('aria-pressed',!!cd&&cd[2]===1);
   $b('fdone').hidden=!mode;$b('fdel').hidden=mode||sel<0;$b('fcopy').hidden=mode||sel<0;$b('ffew').hidden=mode||sel<0;$b('fsm').hidden=mode||sel<0||sharp(F[sel]?.k);
   const ln=!mode&&sel>=0&&!!K[F[sel]?.k]?.line;$b('fjoin').hidden=!ln;$b('fjall').hidden=!ln;$b('fsplit').hidden=!ln||dsel<=0||dsel>=F[sel].g.length-1;
-  $b('fjoin').setAttribute('aria-pressed',joining);
+  $b('fjoin').setAttribute('aria-pressed',joining);$b('fdotx').hidden=!T.coarse||mode||sel<0||dsel<0;$b('funder').hidden=!T.coarse||mode||sel<0;pad.hidden=!T.coarse||mode||sel<0;
   $b('dmap').classList.toggle('placing',!!mode||D.placing()||extending()||joining)}
- function render(){lay.clearLayers();hlay.clearLayers();hg=null;
+ // Dec 22 2026 (tablets): every shape used to be drawn afresh at each tap or nudge (0.3 s on the PC for Oak Tree West's 1,615).
+ // Now they stay on the map: only ones whose outline changed are redrawn, the selected one is hidden under its yellow copy,
+ // and all are drawn afresh only when shapes come, go, change type, or the fills fade while drawing.
+ function base(){const m=!!mode;
+  if(!drawn||drawn.m!=m||drawn.list.length!=F.length||F.some((f,i)=>drawn.list[i]!==f||drawn.d.get(f).k!=f.k)){lay.clearLayers();drawn={m,list:F.slice(),d:new Map()};
+   // stacked by type, not drawing order (owner, Nov 24 2026: couldn't click hole 9's green under its fairway):
+   // big shapes at the bottom so greens, tees and bunkers inside them can always be clicked
+   // owner's order, bottom to top (Nov 24 2026): buildings/clubhouse, creeks/water, fairway, paths, tees, bunkers, greens
+   // a shape keeps only his clicked dots (g); the smooth curve through them is drawn here and saved by Save for TGC
+   // (owner, Nov 24 2026: "too many points")
+   F.map((f,i)=>i).sort((a,b)=>(RANK[F[a].k]??9)-(RANK[F[b].k]??9)||a-b).forEach(i=>{const f=F[i],v=K[f.k],s={...sty(f.k),pane:'feat'},o=sm(f.k,f.g);
+    const pick=e=>{L.DomEvent.stopPropagation(e);tapAt=e.latlng;if(e.originalEvent.altKey&&!mode&&!D.placing()&&!joining&&pickUnder(e.latlng))return;const i=F.indexOf(f);if(joining){join(i);return}if(mode||D.placing()||extending()){if(D.placing()&&!mode&&!extending())return;click(e.latlng);return}sel=i;dsel=-1;render()};
+    const p=[v.line?L.polyline(o,s):L.polygon(o,s)];if(v.line)p.push(L.polyline(o,HIT));p.forEach(l=>l.on('click',pick).addTo(lay));drawn.d.set(f,{k:f.k,g:f.g,p,on:true})})}
+  F.forEach((f,i)=>{const d=drawn.d.get(f),on=i!=sel;
+   if(!on)d.g=null;else if(d.g!==f.g){d.g=f.g;const o=sm(f.k,f.g);d.p.forEach(l=>l.setLatLngs(o))}
+   if(d.on!=on){d.on=on;d.p.forEach(l=>{const e=l.getElement();if(e)e.style.display=on?'':'none'})}})}
+ function render(){slay.clearLayers();hlay.clearLayers();hg=null;
   // Shift+drag is Leaflet's zoom box; with a shape selected Shift belongs to the size handles (owner, Dec 2 2026:
   // "all it does is a weird zoom box thing")
   if(sel>=0)map.boxZoom.disable();else map.boxZoom.enable();
-  // stacked by type, not drawing order (owner, Nov 24 2026: couldn't click hole 9's green under its fairway):
-  // big shapes at the bottom so greens, tees and bunkers inside them can always be clicked
-  // owner's order, bottom to top (Nov 24 2026): buildings/clubhouse, creeks/water, fairway, paths, tees, bunkers, greens
-  // a shape keeps only his clicked dots (g); the smooth curve through them is drawn here and saved by Save for TGC
-  // (owner, Nov 24 2026: "too many points")
-  F.map((f,i)=>i).sort((a,b)=>(RANK[F[a].k]??9)-(RANK[F[b].k]??9)||a-b).forEach(i=>{const f=F[i];if(i==sel)return;const v=K[f.k];const s={...sty(f.k),pane:'feat'};
-   const g=v.line?L.polyline(sm(f.k,f.g),s):L.polygon(sm(f.k,f.g),s);const pick=e=>{L.DomEvent.stopPropagation(e);if(e.originalEvent.altKey&&!mode&&!D.placing()&&!joining&&pickUnder(e.latlng))return;if(joining){join(i);return}if(mode||D.placing()||extending()){if(D.placing()&&!mode&&!extending())return;click(e.latlng);return}sel=i;dsel=-1;render()};
-   g.on('click',pick);g.addTo(lay);if(v.line)L.polyline(sm(f.k,f.g),HIT).on('click',pick).addTo(lay)});
+  base();
   if(sel>=0){const f=F[sel],v=K[f.k],s={...sty(f.k),pane:'feat',weight:(sty(f.k).weight||2)+2,color:'#FFD84A'};
    const g=v.line?L.polyline(sm(f.k,f.g),s):L.polygon(sm(f.k,f.g),s);
    // move the whole shape (owner, Nov 25 2026): press inside the selected shape (or on its line) and drag; the map
    // stays still. A click without dragging still adds a dot on the edge.
    // the grab band along the selected shape's line or edge gets the same press-to-move and click-to-add-a-dot
    const band=L.polyline(v.line?sm(f.k,f.g):[...sm(f.k,f.g),sm(f.k,f.g)[0]],HIT);
-   [g,band].forEach(h=>h.on('mousedown',e=>{if(mode||joining||extending()||e.originalEvent.button||e.originalEvent.altKey)return;L.DomEvent.stopPropagation(e);map.dragging.disable();
-    const p0=map.mouseEventToContainerPoint(e.originalEvent),ll0=e.latlng,orig=f.g.map(q=>q.slice());let moving=false;
-    const mv=ev=>{if(!moving&&p0.distanceTo(ev.containerPoint)<4)return;if(!moving){moving=true;hideDots()}
-     const dla=ev.latlng.lat-ll0.lat,dlo=ev.latlng.lng-ll0.lng;f.g=orig.map(q=>[q[0]+dla,q[1]+dlo,...q.slice(2)]);g.setLatLngs(sm(f.k,f.g));moved(dla,dlo)};
-    const up=()=>{map.off('mousemove',mv);document.removeEventListener('mouseup',up);map.dragging.enable();
-     if(moving){f.ed=1;skipClick=true;setTimeout(()=>skipClick=false,0);save();const t=st.textContent;render();st.textContent=t}};
-    map.on('mousemove',mv);document.addEventListener('mouseup',up)}));
-   [g,band].forEach(h=>h.on('click',e=>{L.DomEvent.stopPropagation(e);if(skipClick)return;if(e.originalEvent.altKey&&!mode&&!joining&&pickUnder(e.latlng))return;if(joining){joining=false;render();return}if(mode||extending()){click(e.latlng);return}
+   [g,band].forEach(h=>h.on('click',e=>{L.DomEvent.stopPropagation(e);tapAt=e.latlng;if(e.originalEvent.altKey&&!mode&&!joining&&pickUnder(e.latlng))return;if(joining){joining=false;render();return}if(mode||extending()){click(e.latlng);return}
     // add a dot on the nearest edge
     const pt=map.latLngToLayerPoint(e.latlng),n=f.g.length,ring=!v.line;let best=1,bd=1e18;
     for(let j=1;j<=(ring?n:n-1);j++){const a=f.g[j-1],b=f.g[j%n];const d=L.LineUtil.pointToSegmentDistance(pt,map.latLngToLayerPoint(a),map.latLngToLayerPoint(b));if(d<bd){bd=d;best=j}}
-    f.g.splice(best,0,[e.latlng.lat,e.latlng.lng]);f.ed=1;dsel=best;save();render()}));g.addTo(lay);band.addTo(lay);
-   // the selected shape's dots: same look, ~22 px to grab (not while drawing, where a near click must place a new dot)
-   f.g.forEach((q,j)=>{const m=L.marker(q,{draggable:true,autoPan:true,icon:icon((j==dsel?'fdot on':'fdot')+(q[2]===1?' corner':''),j==dsel?16:12,10),zIndexOffset:j==dsel?2100:2000}).addTo(lay);
-    m.on('dragstart',()=>{dsel=j});m.on('drag',e=>{const ll=e.target.getLatLng();f.g[j]=[ll.lat,ll.lng,...f.g[j].slice(2)];g.setLatLngs(sm(f.k,f.g))});m.on('dragend',()=>{f.ed=1;save();render()});
+    f.g.splice(best,0,[e.latlng.lat,e.latlng.lng]);f.ed=1;dsel=best;save();render()}));g.addTo(slay);band.addTo(slay);
+   [g,band].forEach(h=>T.press(h.getElement(),ev=>{if(mode||joining||extending()||ev.altKey)return null;const orig=f.g;
+    return {start:()=>hideDots(),move(ll,e,[dla,dlo]){f.g=orig.map(q=>[q[0]+dla,q[1]+dlo,...q.slice(2)]);g.setLatLngs(sm(f.k,f.g));moved(dla,dlo)},
+     end(){f.ed=1;save();const t=st.textContent;render();st.textContent=t},cancel(){f.g=orig;render()}}}));
+   // the selected shape's dots: same look, ~22 px to grab (34 on a touch screen; not while drawing, where a near click must
+   // place a new dot). Where those areas overlap, the dot nearest the pointer is the one meant.
+   const near=e=>{const p=map.mouseEventToLayerPoint(e);let b=0,bd=1e9;f.g.forEach((q,j)=>{const d=p.distanceTo(map.latLngToLayerPoint(q));if(d<bd){bd=d;b=j}});return b};
+   const ms=f.g.map((q,j)=>L.marker(q,{icon:icon((j==dsel?'fdot on':'fdot')+(q[2]===1?' corner':''),j==dsel?16:12,T.coarse?22:10),zIndexOffset:j==dsel?2100:2000}).addTo(slay));
+   ms.forEach(m=>{T.press(m.getElement(),ev=>{const j=near(ev),o=f.g[j];
+     return {start(){dsel=j},move(ll,e,d){f.g[j]=[o[0]+d[0],o[1]+d[1],...o.slice(2)];ms[j].setLatLng(f.g[j]);g.setLatLngs(sm(f.k,f.g))},end(){f.ed=1;save();render()},cancel(){f.g[j]=o;render()}}},{pan:true});
     // click a dot to pick it (then Delete removes it)
-    m.on('click',e=>{L.DomEvent.stopPropagation(e);dsel=dsel==j?-1:j;render()});
-    m.on('contextmenu',()=>{dsel=j;delDot()})});
+    m.on('click',e=>{L.DomEvent.stopPropagation(e);const j=near(e.originalEvent);dsel=dsel==j?-1:j;render()});
+    m.on('contextmenu',e=>{dsel=near(e.originalEvent);delDot()})});
    if(!v.line&&!joining)handles(f,g)}
   // while drawing, show the shape already rounded the way Finish will save it (owner: smooth as I go), with the
   // clicked points as faint straight lines underneath
   if(mode&&pts.length){const s={...sty(mode),pane:'feat'},ln=K[mode].line,ring=!ln&&pts.length>=3;
-   L.polyline(ring?[...pts,pts[0]]:pts,{pane:'feat',color:'#fff',weight:1,opacity:.6,dashArray:'3 4',interactive:false}).addTo(lay);
-   if(pts.length>=2)(ring?L.polygon(sm(mode,pts),s):L.polyline(sm(mode,pts),s)).addTo(lay);
-   pts.forEach((q,j)=>{const m=L.marker(q,{icon:icon((j==0&&!K[mode].line&&pts.length>=3?'fdot first':'fdot')+(q[2]===1?' corner':''),j==0?16:12),zIndexOffset:2000}).addTo(lay);
+   L.polyline(ring?[...pts,pts[0]]:pts,{pane:'feat',color:'#fff',weight:1,opacity:.6,dashArray:'3 4',interactive:false}).addTo(slay);
+   if(pts.length>=2)(ring?L.polygon(sm(mode,pts),s):L.polyline(sm(mode,pts),s)).addTo(slay);
+   pts.forEach((q,j)=>{const m=L.marker(q,{icon:icon((j==0&&!K[mode].line&&pts.length>=3?'fdot first':'fdot')+(q[2]===1?' corner':''),j==0?16:12,T.coarse&&(ln?j==pts.length-1:j==0&&ring)?14:0),zIndexOffset:2000}).addTo(slay);
     m.on('click',e=>{L.DomEvent.stopPropagation(e);if(j==0&&!K[mode].line&&pts.length>=3)finish();else if(j==pts.length-1&&K[mode].line&&pts.length>=2)finish()})})}
   ghostDraw?.();buttons();hint()}
  // Size handles (owner, Dec 2 2026: after copying a tee box "the next thing i needed to do was resize it"; he picked
@@ -274,7 +287,7 @@ function okwFeatures(D){
  // Keys: [ ] narrower/wider, , . shorter/longer (0.5 yd a press, Shift 2 yd), + - bigger/smaller (5%). Corners kept.
  // Dec 22 2026 (owner: "cannot grab shape points when size point are anywhere close"): the frame stands PAD pixels off the
  // shape, so no handle can cover a dot, and dots lie on top of handles. It is laid out again after every zoom.
- const PAD=24,hideDots=m=>[lay,hlay].forEach(y=>y.eachLayer(l=>{if(l instanceof L.Marker&&l!==m)l.setOpacity(0)}));
+ const PAD=T.coarse?32:24,hideDots=m=>[slay,hlay].forEach(y=>y.eachLayer(l=>{if(l instanceof L.Marker&&l!==m)l.setOpacity(0)}));
  map.on('zoomend',()=>{if(hg&&sel>=0&&F[sel]){hlay.clearLayers();handles(F[sel],hg)}});
  const YD=1.0936133;let fr=null,shiftDown=false,szb=null;
  addEventListener('keydown',e=>{if(e.key=='Shift')shiftDown=true});addEventListener('keyup',e=>{if(e.key=='Shift')shiftDown=false});
@@ -304,14 +317,12 @@ function okwFeatures(D){
   const rotAt=Z=>Z.back(Z.a1+22*mpp(),(Z.b0+Z.b1)/2);
   const arm=L.polyline([z.back(z.a1,(z.b0+z.b1)/2),rotAt(z)],{pane:'feat',color:'#FFD84A',weight:1,interactive:false}).addTo(hlay);
   const live=(txt)=>{g.setLatLngs(sm(f.k,f.g));const Z=out(loc(f));frame.setLatLngs(box(Z));arm.setLatLngs([Z.back(Z.a1,(Z.b0+Z.b1)/2),rotAt(Z)]);sizeTip(f,txt);st.textContent=txt+'. Undo puts it back.'};
-  const done=()=>{f.ed=1;skipClick=true;setTimeout(()=>skipClick=false,0);save();const t=st.textContent;render();st.textContent=t};
+  const done=()=>{f.ed=1;save();const t=st.textContent;render();st.textContent=t};
   // own drag (Leaflet's marker drag ignores a press made with Shift held, and the map took it as a zoom box): press a
   // handle, move, let go; Shift is read live on every move
-  const grab=(m,start,move)=>L.DomEvent.on(m.getElement(),'mousedown',ev=>{if(ev.button)return;L.DomEvent.stop(ev);map.dragging.disable();start(map.mouseEventToLatLng(ev));
-   const mv=e=>move(map.mouseEventToLatLng(e),e.shiftKey),up=()=>{document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);map.dragging.enable();done()};
-   document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up)});
+  const grab=(m,start,move)=>T.press(m.getElement(),()=>{const orig=f.g;return {start,move:(ll,e)=>move(ll,e.shiftKey),end:done,cancel(){f.g=orig;fr=null;render()}}});
   for(const ra of [-1,0,1])for(const rb of [-1,0,1]){if(!ra&&!rb)continue;const p=at(ra,rb,z);
-   const m=L.marker(z.back(p[0],p[1]),{icon:icon('fsz',10,12),zIndexOffset:1500,
+   const m=L.marker(z.back(p[0],p[1]),{icon:icon('fsz',T.coarse?14:10,T.coarse?20:12),zIndexOffset:1500,
     title:ra&&rb?'Drag to resize (Shift keeps the proportions)':ra?'Drag to make it longer or shorter':'Drag to make it wider or narrower'}).addTo(hlay);
    let s0=null;
    grab(m,ll=>{const Z=loc(f);s0={Z,from:Z.to([ll.lat,ll.lng]),orig:f.g.map(q=>q.slice())};hideDots(m)},(ll,shift)=>{const Z=s0.Z,q=Z.to([ll.lat,ll.lng]),la=Z.a1-Z.a0||1e-6,lb=Z.b1-Z.b0||1e-6;
@@ -320,7 +331,7 @@ function okwFeatures(D){
     if(ra&&rb&&shift)sa=sb=(sa+sb)/2;
     f.g=s0.orig.map((o,i)=>{const P=Z.P[i];return Z.back(ra?anA+(P[0]-anA)*sa:P[0],rb?anB+(P[1]-anB)*sb:P[1],o)});
     m.setLatLng(ll);live('Size '+sizeTxt(f)+' (width × length)')})}
-  const r=L.marker(rotAt(z),{icon:icon('frot',12,12),zIndexOffset:1500,title:'Drag to turn it (Shift: 5-degree steps)'}).addTo(hlay);
+  const r=L.marker(rotAt(z),{icon:icon('frot',T.coarse?16:12,T.coarse?18:12),zIndexOffset:1500,title:'Drag to turn it (Shift: 5-degree steps)'}).addTo(hlay);
   let r0=null;
   grab(r,()=>{r0={Z:loc(f),orig:f.g.map(q=>q.slice()),th:frameOf(f).th};hideDots(r)},(ll,shift)=>{const Z=r0.Z,q=Z.to([ll.lat,ll.lng]),ca=(Z.a0+Z.a1)/2,cb=(Z.b0+Z.b1)/2;
    let d=Math.atan2(q[1]-cb,q[0]-ca);if(shift)d=Math.round(d/(Math.PI/36))*Math.PI/36;const c=Math.cos(d),s=Math.sin(d);
@@ -419,6 +430,17 @@ function okwFeatures(D){
   F.push(n);sel=F.length-1;dsel=-1;joining=false;save();render();
   st.textContent=`${K[n.k].t} copied${at?' to the pointer':` ${Math.round(w+3)} m east of the original`}. Drag inside it to move it into place (arrow keys nudge). Undo removes it.`}
  $b('fcopy').onclick=()=>{if(sel>=0)copyShape(F[sel])};
+ // move the selected shape by metres east / north; a burst of these is one Undo
+ function nudgeBy(e,n){const f=F[sel],dla=n/110540,dlo=e/(111320*Math.cos(f.g[0][0]*Math.PI/180));
+  const now=Date.now();if(!nudge||nudge.sel!=sel||now-nudge.t>1500){nudge={sel,la:0,lo:0}}nudge.t=now;nudge.la+=dla;nudge.lo+=dlo;
+  f.g=f.g.map(q=>[q[0]+dla,q[1]+dlo,...q.slice(2)]);f.ed=1;save(nudge);render();moved(nudge.la,nudge.lo)}
+ // touch screens (owner, Dec 22 2026): Remove dot for the Delete key, Shape under for Alt+click, and an arrow pad to nudge
+ $b('fdotx').onclick=delDot;
+ $b('funder').onclick=()=>{if(sel<0)return;const m=mean(F[sel].g),c=L.latLng(m[0],m[1]),b=L.latLngBounds(F[sel].g);if(!pickUnder(tapAt&&b.contains(tapAt)?tapAt:c))st.textContent='No other shape under this one.'};
+ {let t=0;const D_={n:[0,1],s:[0,-1],w:[-1,0],e:[1,0]},stop=()=>{clearTimeout(t);t=0};
+  pad.querySelectorAll('button').forEach(b=>{const [e,n]=D_[b.dataset.d],go=w=>{if(sel<0||mode){stop();return}nudgeBy(e*.25,n*.25);t=setTimeout(()=>go(90),w)};
+   b.onpointerdown=ev=>{ev.preventDefault();stop();go(450)};b.oncontextmenu=ev=>ev.preventDefault()});
+  for(const x of ['pointerup','pointercancel','blur'])addEventListener(x,stop,true)}
  $b('fdel').onclick=del;
  $b('fjoin').onclick=()=>{if(sel<0)return;joining=!joining;dsel=-1;render()};$b('fjall').onclick=()=>{if(sel>=0){joining=false;joinAll()}};$b('fsplit').onclick=split;
  // Smooth (owner, Nov 24 2026: Fewer dots left it bumpy): Taubin smoothing of the dots themselves, each dot pulled
@@ -447,7 +469,7 @@ function okwFeatures(D){
    g=[...dp(f.g.slice(0,far+1),fewTol).slice(0,-1),...dp([...f.g.slice(far),f.g[0]],fewTol).slice(0,-1)]}
   if(g.length<min||g.length==n){st.textContent=g.length==n?`No dots to spare at ${fewTol} m; press again to allow more.`:'Too few dots would be left.';fewTol*=2;return}
   f.g=g;f.ed=1;dsel=-1;save();render();st.textContent=`Fewer dots: ${n} → ${g.length} (within ${fewTol} m). Press again for fewer, or Undo.`;fewTol*=2};
- map.on('click',e=>{if(skipClick)return;if(joining){joining=false;render();return}if(mode||extending()){click(e.latlng);return}if(sel>=0){sel=-1;dsel=-1;render()}});
+ map.on('click',e=>{if(joining){joining=false;render();return}if(mode||extending()){click(e.latlng);return}if(sel>=0){sel=-1;dsel=-1;render()}});
  addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName)||$b('dkeys').open)return;const zy=(e.ctrlKey||e.metaKey)&&!e.altKey?e.key.toLowerCase():'';
   if(zy=='z'||zy=='y'){D.undo(zy=='y'||e.shiftKey?1:0);e.preventDefault();e.stopImmediatePropagation();return}
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.toLowerCase()=='c'&&cdot()){corner();e.preventDefault();return}
@@ -456,10 +478,8 @@ function okwFeatures(D){
    if(kk=='v'&&clip){copyShape(clip,ptr&&map.getBounds().contains(ptr)?ptr:map.getCenter());e.preventDefault();return}}
   if(mode){if(e.key=='Escape'){cancel();e.stopImmediatePropagation()}else if(e.key=='Enter'){finish();e.preventDefault()}else if(e.key=='Backspace'){if(pts.length)point(0);e.preventDefault()}return}
   // arrow keys nudge the selected shape (owner, Nov 25 2026): 0.25 m a press, Shift 1 m; a burst of presses is one Undo
-  if(sel>=0&&/^Arrow(Up|Down|Left|Right)$/.test(e.key)){e.preventDefault();e.stopImmediatePropagation();const f=F[sel],m=e.shiftKey?1:.25;
-   const dla=(e.key=='ArrowUp'?m:e.key=='ArrowDown'?-m:0)/110540,dlo=(e.key=='ArrowRight'?m:e.key=='ArrowLeft'?-m:0)/(111320*Math.cos(f.g[0][0]*Math.PI/180));
-   const now=Date.now();if(!nudge||nudge.sel!=sel||now-nudge.t>1500){nudge={sel,la:0,lo:0}}nudge.t=now;nudge.la+=dla;nudge.lo+=dlo;
-   f.g=f.g.map(q=>[q[0]+dla,q[1]+dlo,...q.slice(2)]);f.ed=1;save(nudge);render();moved(nudge.la,nudge.lo);return}
+  if(sel>=0&&/^Arrow(Up|Down|Left|Right)$/.test(e.key)){e.preventDefault();e.stopImmediatePropagation();const m=e.shiftKey?1:.25;
+   nudgeBy(e.key=='ArrowRight'?m:e.key=='ArrowLeft'?-m:0,e.key=='ArrowUp'?m:e.key=='ArrowDown'?-m:0);return}
   // size keys (owner, Dec 2 2026): [ ] width, , . length (0.5 yd, Shift 2 yd), + - both 5%; a burst is one Undo
   if(sel>=0&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!K[F[sel].k].line){const f=F[sel],st_=(e.shiftKey?2:.5)/YD,
    act={'[':[0,-st_],']':[0,st_],'{':[0,-st_],'}':[0,st_],',':[-st_,0],'.':[st_,0],'<':[-st_,0],'>':[st_,0],'+':'up','=':'up','-':'dn','_':'dn'}[e.key];
