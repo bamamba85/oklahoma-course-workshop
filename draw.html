@@ -27,7 +27,7 @@ body.draw{display:flex;flex-direction:column;overflow:hidden}
 .bend{background:#fff;border:2px solid #000;border-radius:50%}
 #dmap.placing,#dmap.placing .leaflet-interactive,#dmap.placing .leaflet-grab,#dmap.placing .leaflet-marker-icon{cursor:crosshair!important}
 #dadd[aria-pressed="true"]{background:var(--flag);border-color:var(--flag)}
-.ghosttip{font:700 11px/1 Arial,sans-serif;background:#FF2BD6;color:#fff;border:0;padding:1px 4px;box-shadow:none}.ghosttip::before{display:none}.movetip{font:700 11px/1.1 Arial,sans-serif;background:#FFD84A;color:#12302A;border:1px solid #12302A;padding:1px 5px}#dshp[hidden],#dbg[hidden],#dask[hidden],#fask[hidden]{display:none}#fask{background:#FFF7DC;border:1px solid #E5D49A;border-radius:var(--r);padding:6px 10px}#faskq{font-size:14px;flex:1 1 300px}
+.ghosttip{font:700 11px/1 Arial,sans-serif;background:#FF2BD6;color:#fff;border:0;padding:1px 4px;box-shadow:none}.ghosttip::before{display:none}.movetip{font:700 11px/1.1 Arial,sans-serif;background:#FFD84A;color:#12302A;border:1px solid #12302A;padding:1px 5px}#dshp[hidden],#dbg[hidden],#fask[hidden]{display:none}#fask{background:#FFF7DC;border:1px solid #E5D49A;border-radius:var(--r);padding:6px 10px}#faskq{font-size:14px;flex:1 1 300px}
 #dfeat{gap:5px 6px}#dfeat .flab{font-size:14px;font-weight:700}#dfeat .fsp{flex:1}#dfeat [hidden]{display:none}
 .fk{display:inline-flex;align-items:center;gap:5px}.fk i{width:12px;height:12px;border:2px solid;border-radius:2px}.fk[aria-pressed="true"],#fjoin[aria-pressed="true"],#dground[aria-pressed="true"],#dlidpic[aria-pressed="true"],#dbcheck[aria-pressed="true"],#dlineup[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ink);background:#FFF7DC}
 .fdot{background:#FFD84A;border:2px solid #000;border-radius:50%}.fdot.on{background:#E03C28;border-color:#fff;border-width:3px}.fdot.first{background:#fff;border-color:#A0301E;border-width:3px}
@@ -36,7 +36,7 @@ body.draw{display:flex;flex-direction:column;overflow:hidden}
 /* compact toolbars (owner, Nov 24 2026: more tracing area) */
 .dbar{padding-top:4px;padding-bottom:4px;gap:3px}.dbar .row{gap:3px 5px}.dbar h1{font-size:19px}.dbar .back{font-size:12px}
 .dbar .btn{padding:2px 7px;font-size:12px;line-height:1.35;min-height:0}.hc{padding:1px 6px;font-size:11px;gap:4px}.hc b{font-size:14px}
-#dst,#daskq,#faskq{font-size:12px}#dfeat .flab{font-size:12px}.fk i{width:9px;height:9px}
+#dst,#faskq{font-size:12px}#dfeat .flab{font-size:12px}.fk i{width:9px;height:9px}
 /* tidier still (owner, Dec 1 2026: "a little smaller but not too much"): ~10% smaller buttons, rows by job */
 .dbar .btn{padding:2px 5px;font-size:11.5px}.dbar .row{gap:3px 4px}#dfeat{gap:3px 4px}.fk{gap:4px}.fk i{width:8px;height:8px}
 .dbar .flab{font-size:11.5px;font-weight:700;min-width:44px}.tsep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
@@ -49,11 +49,18 @@ body.draw{display:flex;flex-direction:column;overflow:hidden}
 #dst:empty{visibility:hidden}.dbar .back{min-height:0;padding:0;display:inline-flex;align-items:center}
 /* save gauge (owner, Dec 1 2026): green while saving works, amber when storage is past 80%, red when a save failed */
 .dsave{font-size:12px;font-weight:700;color:var(--fairway-dk);white-space:nowrap;margin-right:8px}.dsave.warn{color:#9A7A1E}.dsave.bad{color:#fff;background:var(--flag);padding:1px 8px;border-radius:var(--r)}
-#dask{background:#FFF7DC;border:1px solid #E5D49A;border-radius:var(--r);padding:6px 10px}#daskq{font-size:14px;flex:1 1 300px}#dshp[aria-pressed="false"],#dbg[aria-pressed="false"],#dlines[aria-pressed="false"]{background:#E2EBDF}
+#dshp[aria-pressed="false"],#dbg[aria-pressed="false"],#dlines[aria-pressed="false"]{background:#E2EBDF}
+/* round Undo / Redo arrows and the ? list of keys (owner, Dec 22 2026) */
+.dbar .arw{width:28px;height:28px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:16px;font-weight:700}
+.arw svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.arw:disabled{opacity:.35;cursor:default}
+#dfiles{display:contents}
+#dkeys{border:1px solid var(--line);border-radius:var(--r);padding:14px 18px;max-width:min(860px,94vw);max-height:90vh;overflow:auto;color:var(--ink)}#dkeys::backdrop{background:rgba(0,0,0,.45)}
+#dkeys .kh{display:flex;align-items:center;gap:12px}#dkeys h2{margin:0;margin-right:auto;font-size:24px}#dkeys .kc{columns:2 320px;column-gap:28px}
+#dkeys section{break-inside:avoid;margin-top:12px}#dkeys h3{margin:0 0 4px;font-size:15px}#dkeys dl{margin:0;display:grid;grid-template-columns:minmax(104px,auto) 1fr;gap:4px 10px;font-size:13px;line-height:1.35}#dkeys dt{font-weight:700}#dkeys dd{margin:0}
 </style></head><body class="draw">
 <div class="dbar">
  <div class="row"><a class="back" id="dback" href="index.html">← Back to course</a><h1 id="dname">Draw hole map</h1><span id="dsave" class="dsave" role="status"></span>
-  <button class="btn" id="dimp" type="button">Import from OSM</button><button class="btn go" id="dosm" type="button">Export to OSM</button></div>
+  <button class="btn arw" id="dundo" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"><path d="M5.5 8.5A8 8 0 1 1 4 13M5 3.5v5.5h5.5"/></svg></button><button class="btn arw" id="dredo" type="button" aria-label="Redo" title="Redo (Ctrl+Y)" disabled><svg viewBox="0 0 24 24"><path d="M18.500 8.500A8 8 0 1 0 20 13M19 3.500v5.500h-5.500"/></svg></button><button class="btn arw" id="dhelp" type="button" aria-label="Keys and shortcuts" title="Keys and shortcuts (?)">?</button><span class="tsep"></span><span id="dfiles"></span></div>
  <div class="holes" id="dholes" role="toolbar" aria-label="Holes"></div>
  <div class="dtools"><div class="dleft">
  <div class="row"><span class="flab">Holes:</span><button class="btn go" id="dadd" type="button">Add hole</button><button class="btn" id="dbend" type="button">Add bend</button><button class="btn" id="dunb" type="button">Remove bend</button><button class="btn" id="dclr" type="button">Clear hole</button><button class="btn" id="dshp" type="button" aria-pressed="true" hidden>Shapes on</button><button class="btn" id="dbg" type="button" aria-pressed="true" hidden title="The OpenStreetMap shapes shown behind yours (not saved)">Background on</button><button class="btn" id="dlines" type="button" aria-pressed="true">Hole lines on</button></div>
@@ -61,8 +68,8 @@ body.draw{display:flex;flex-direction:column;overflow:hidden}
  <div class="row" id="dfeat"></div>
  </div><div id="dst" role="status" aria-live="polite"></div></div>
  <div class="row" id="fask" hidden><span id="faskq"></span><button class="btn go" id="frep" type="button">Replace them</button><button class="btn" id="fadd" type="button">Add to them</button><button class="btn" id="fcan" type="button">Cancel</button></div>
- <div class="row" id="dask" hidden><span id="daskq"></span><button class="btn go" id="dyes" type="button">Add the tag</button><button class="btn" id="dno" type="button">Leave it out</button><button class="btn" id="dcan" type="button">Cancel</button></div>
 </div>
+<dialog id="dkeys" aria-label="Keys and shortcuts"><div class="kh"><h2>Keys and shortcuts</h2><form method="dialog"><button class="btn go">Close</button></form></div><div class="kc"><section><h3>Any time</h3><dl><dt>Ctrl+Z</dt><dd>Undo, holes and shapes</dd><dt>Ctrl+Y</dt><dd>Redo (Ctrl+Shift+Z works too)</dd><dt>Esc</dt><dd>Stop, or let go of the shape</dd><dt>?</dt><dd>Open this list</dd></dl></section><section><h3>Drawing a shape</h3><dl><dt>Click</dt><dd>Add a point</dd><dt>Enter</dt><dd>Finish (or click the first point)</dd><dt>Backspace</dt><dd>Take back the last point</dd><dt>C</dt><dd>Make the last dot a sharp corner, or round again</dd><dt>Esc</dt><dd>Drop the shape</dd></dl></section><section><h3>Selected shape: move and edit</h3><dl><dt>Drag inside it</dt><dd>Move the whole shape</dd><dt>Arrow keys</dt><dd>Nudge 10 inches; with Shift about 3 feet</dd><dt>Drag a dot</dt><dd>Move that dot</dd><dt>Click the edge</dt><dd>Add a dot</dd><dt>Click a dot</dt><dd>Pick it (turns red): then Delete removes it, C makes a sharp corner</dd><dt>Right-click a dot</dt><dd>Remove it</dd><dt>Delete</dt><dd>Delete the shape when no dot is picked</dd><dt>Alt+click</dt><dd>Select the shape underneath</dd></dl></section><section><h3>Selected shape: size and turn</h3><dl><dt>Square handles</dt><dd>Stretch one side; corners stretch both ways</dd><dt>Shift + corner</dt><dd>Keep its proportions</dd><dt>Round handle</dt><dd>Turn it; Shift turns in 5-degree steps</dd><dt>[ &nbsp; ]</dt><dd>Narrower / wider by half a yard; Shift 2 yards</dd><dt>, &nbsp; .</dt><dd>Shorter / longer by half a yard; Shift 2 yards</dd><dt>+ &nbsp; &minus;</dt><dd>Bigger / smaller by 5%</dd></dl></section><section><h3>Copy</h3><dl><dt>Ctrl+C</dt><dd>Copy the selected shape</dd><dt>Ctrl+V</dt><dd>Put the copy where the pointer is</dd></dl></section><section><h3>Paths and other lines</h3><dl><dt>Click an end dot</dt><dd>Carry the line on from there</dd><dt>Split here</dt><dd>Cut the line at the picked dot</dd><dt>Join</dt><dd>Then click another line of the same kind</dd></dl></section><section><h3>Hole lines</h3><dl><dt>Add hole</dt><dd>Click the tee, then the green</dd><dt>Click the line</dt><dd>Add a bend</dd><dt>Right-click a bend</dt><dd>Remove it</dd></dl></section></div></dialog>
 <div id="dmap" role="region" aria-label="Satellite map for drawing holes"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="app.js?v=135"></script><script src="features.js?v=60"></script><script src="draw.js?v=49"></script></body></html>
+<script src="app.js?v=135"></script><script src="undo.js?v=1"></script><script src="features.js?v=61"></script><script src="draw.js?v=50"></script></body></html>
