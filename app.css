@@ -265,3 +265,10 @@ footer{padding:20px 24px;color:var(--soft);font-size:14px;border-top:1px solid v
 body.vbigon{overflow:hidden}
 /* six view buttons (with Video) on a phone: two rows of three */
 @media(max-width:560px){.kit .vt:has([data-v=video]){grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* build sheet back on one page (Dec 22 2026): the settings had outgrown the space under the picture. Tighter settings text, and
+   the picture gives up height when it must (never under 2.6 in) instead of pushing the settings to a second page */
+@media print{.pg{font-size:11.5px;gap:3px 8px;grid-template-columns:64px 1fr}.pg dd{gap:1px 14px}.pg b{font-size:12px}.pg .pdf{font-size:10px}.pg .blank{width:32px;height:10px}
+.pgame{padding:6px 10px 7px;margin-top:8px}.pgame h2{font-size:16px}.pgame .pgpub,.pgame .pgtgc{margin-bottom:3px;font-size:11px}.pgame .pgnote{margin-top:3px}
+.kit>.lead{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}.lead>.view{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}.view>*{flex:none}
+.view>img,.view>#vb:has(img){flex:0 1 auto;min-height:2.6in;object-fit:contain}.kit>.lead,.lead>.view{width:100%;max-width:none}.view>#vb:not([hidden]){display:flex!important;flex-direction:column}#vb>a{flex:0 1 auto;min-height:0;display:flex;justify-content:center}#vb img{min-height:0;object-fit:contain}}
