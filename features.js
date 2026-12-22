@@ -81,18 +81,33 @@ function okwFeatures(D){
  // Gray"), so bunkers can be placed on their dips and greens on their crowns: the photo and the ground can be a few
  // metres apart, and the game is built from the ground. Shaded per tile like the NAIP photo; enlarged past zoom 19.
  {const DEM='https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage',rr=encodeURIComponent('{"rasterFunction":"Hillshade Gray"}');
-  const G=L.TileLayer.extend({getTileUrl(c){const W=20037508.342789244,s=2*W/2**c.z,x=-W+c.x*s,y=W-c.y*s;
+  // Dec 22 2026: the shaded ground, the photo and the LIDAR picture are kept on this device and in his private okw-lidar
+  // repository (lidar.js): vk and pk show the stored pieces and USGS is only asked for what they don't cover. A course nobody
+  // has loaded yet is fetched from USGS the first time LIDAR view is on, then sent up for his other devices.
+  const vk=new okwLidar.Pack({zIndex:6}),pk=new okwLidar.Pack({zIndex:3,shift:PSHIFT}),busy=new Set(),tkey=t=>{const d=t.z-okwLidar.Z;return d<0?'':(t.x>>d)+','+(t.y>>d)};
+  photoKept=t=>pk.has(t);PHOTOS.push(pk);
+  const LK=okwLidar.course(slug,k=>{if(k=='view'){vk.fill(LK.have.view);busy.clear()}if(k=='photo'){pk.fill(LK.have.photo);pk.addTo(map);PHOTOS.forEach(l=>l!==pk&&l.redraw())}});
+  const where=r=>r.sent?'kept on this device and on GitHub for your others':r.kept?(LK.state=='nokey'&&SYNC.cfg()?"kept on this device only: this device's key isn't allowed into okw-lidar yet":'kept on this device'+(SYNC.cfg()?'; it goes to GitHub the next time you open this course':'')):'shown, but this browser had no room to keep it';
+  let getting=false;const getPacks=async()=>{if(getting)return;getting=true;await LK.ready;
+   const P=[[c.la,c.lo],...Object.values(D.R||{}).flat()].filter(p=>p&&isFinite(p[0])&&isFinite(p[1])),lat=P.map(p=>p[0]),lng=P.map(p=>p[1]),o=c.ob||[Math.min(...lat)-.004,Math.min(...lng)-.005,Math.max(...lat)+.004,Math.max(...lng)+.005];
+   const T=okwLidar.tiles(...o);if(T.length<=150)for(const [k,lay,name] of [['view',vk,'LIDAR view'],['photo',pk,'USGS photo']]){if(LK.have[k])continue;let n=0;const btn=t=>{if(gb.getAttribute('aria-pressed')=='true')gb.textContent='LIDAR view on'+t};
+    if(k=='view'){T.forEach(t=>busy.add(t+''));parts[1].redraw()}
+    const r=await okwLidar.fetchPack(T,()=>map.getCenter(),(x,y,b)=>{n++;busy.delete(x+','+y);if(b&&k=='view')lay.add(x,y,b);if(!b&&k=='view')parts[1].redraw();btn(` · ${k=='view'?'':'photo '}${n} of ${T.length}`)},k=='photo');btn('');
+    if(!r){st.textContent=`USGS didn't send all of the ${name}, so it isn't kept yet. Open the course again later to try again.`;break}
+    const w=await LK.put(k,r.blob,r.info,'pack');if(k=='photo'){pk.fill(LK.have.photo);pk.addTo(map);PHOTOS.forEach(l=>l!==pk&&l.redraw())}st.textContent=`${name} ${where(w)}.`}
+   getting=false};
+  const G=L.TileLayer.extend({getTileUrl(c){if(vk.has(c)||busy.has(tkey(c)))return L.Util.emptyImageUrl;const W=20037508.342789244,s=2*W/2**c.z,x=-W+c.x*s,y=W-c.y*s;
    return `${DEM}?bbox=${x},${y-s},${x+s},${y}&bboxSR=3857&imageSR=3857&size=256,256&format=jpgpng&renderingRule=${rr}&f=image`}});
   // Nov 25 2026 (owner: "really blocky"): the shaded tiles take ~0.5-2 s each, so while they loaded the photo showed
   // through in squares. Now a coarse shaded layer (zoom 15, quick) sits underneath as the fallback, and the photo
   // layers are hidden while LIDAR view is on.
-  const ground=L.layerGroup([new G('',{maxNativeZoom:15,maxZoom:23,zIndex:4,keepBuffer:4}),new G('',{maxNativeZoom:19,maxZoom:23,zIndex:5,keepBuffer:4,attribution:'USGS 3DEP LIDAR'})]);
-  const parts=ground.getLayers(),photos=()=>{const o=[];map.eachLayer(l=>{if(l instanceof L.TileLayer&&!parts.includes(l))o.push(l)});return o};
+  const ground=L.layerGroup([new G('',{maxNativeZoom:15,maxZoom:23,zIndex:4,keepBuffer:4}),new G('',{maxNativeZoom:19,maxZoom:23,zIndex:5,keepBuffer:4,attribution:'USGS 3DEP LIDAR'}),vk]);
+  const parts=ground.getLayers(),photos=()=>{const o=[];map.eachLayer(l=>{if(l instanceof L.GridLayer&&!parts.includes(l))o.push(l)});return o};
   const gb=document.createElement('button');gb.className='btn';gb.id='dground';gb.type='button';gb.setAttribute('aria-pressed','false');
   gb.title='Show the LIDAR ground (shaded) instead of the photo: bunkers show as dips, greens and tees as raised shapes';gb.textContent='LIDAR view off';
   $b('dlines').after(gb);
   gb.onclick=()=>{const on=gb.getAttribute('aria-pressed')!='true';gb.setAttribute('aria-pressed',on);gb.textContent=on?'LIDAR view on':'LIDAR view off';
-   on?ground.addTo(map):map.removeLayer(ground);photos().forEach(l=>l.setOpacity(on?0:1))}
+   on?ground.addTo(map):map.removeLayer(ground);photos().forEach(l=>l.setOpacity(on?0:1));if(on)getPacks()}
   // LIDAR picture (owner, Nov 25 2026): the course's own LIDAR intensity picture made by Build Kit/lidar_picture.py
   // ("<course> lidar picture.png" in the course folder, its bounds stored inside the PNG as text "okw-bounds"). Same
   // survey and position as the game ground. First click picks the file; then the button turns it on and off.
@@ -110,6 +125,8 @@ function okwFeatures(D){
   const pdir=(v,a,b)=>`${Math.abs(v).toFixed(1)} m ${v>=0?a:b}`;
   const setShift=p=>{PSHIFT.e=+p.e||0;PSHIFT.n=+p.n||0;PHOTOS.forEach(l=>l.redraw())};
   if(mine.pshift)setShift(mine.pshift);
+  // smaller copy to keep: WebP at the same size in pixels (about 40% of the PNG); a browser that can't make one keeps the PNG
+  const small=async file=>{try{const m=await createImageBitmap(file),k=document.createElement('canvas');k.width=m.width;k.height=m.height;k.getContext('2d').drawImage(m,0,0);const b=await new Promise(ok=>k.toBlob(ok,'image/webp',.8));return b?.type=='image/webp'&&b.size<file.size?b:file}catch{return file}};
   const usePic=async file=>{const buf=await file.arrayBuffer(),txt=pngText(buf,'okw-bounds');
    if(!txt){st.textContent=`${file.name} has no position inside it. Pick the "… lidar picture.png" that lidar_picture.py made.`;return}
    const m=JSON.parse(txt),bb=L.latLngBounds([[m.south,m.west],[m.north,m.east]]);
@@ -119,17 +136,23 @@ function okwFeatures(D){
    if(here.length&&!here.some(p=>bb.pad(0.1).contains([p[0],p[1]]))){
     const mi=L.latLng(c.la,c.lo).distanceTo(bb.getCenter())/1609.34;
     st.textContent=`NOT LOADED: ${file.name} is from another place (about ${mi<10?mi.toFixed(1):Math.round(mi)} miles from ${c.n}). Click LIDAR picture and pick ${c.n}'s "… lidar picture.png".`;return}
-   if(pic)map.removeLayer(pic);pic=L.imageOverlay(URL.createObjectURL(new Blob([buf],{type:'image/png'})),bb,{pane:'lidpic',interactive:false}).addTo(map);
-   pb.setAttribute('aria-pressed','true');pb.textContent='LIDAR picture on';
    let ps=null;try{ps=JSON.parse(pngText(buf,'okw-photoshift')||'null')}catch{}
+   const raw=new Blob([buf],{type:'image/png'}),i={b:[m.south,m.west,m.north,m.east],res:m.res_m,made:m.made,name:file.name,ps};const said=showPic(raw,i);
+   if(!map.getBounds().intersects(bb))return;await LK.ready;const b=await small(raw),w=await LK.put('pic',b,i,b===raw?'png':'webp');if(st.textContent==said)st.textContent=said+` The picture is ${where(w)}.`};
+  const showPic=(blob,i)=>{const file={name:i.name},m={res_m:i.res,made:i.made},ps=i.ps,bb=L.latLngBounds([[i.b[0],i.b[1]],[i.b[2],i.b[3]]]);
+   if(pic)map.removeLayer(pic);pic=L.imageOverlay(URL.createObjectURL(blob),bb,{pane:'lidpic',interactive:false}).addTo(map);
+   pb.setAttribute('aria-pressed','true');pb.textContent='LIDAR picture on';
    const near=map.getBounds().intersects(bb);let pm='';
    if(ps&&ps.use&&near){setShift(ps);mine.pshift={e:ps.e,n:ps.n,made:ps.made,file:file.name};save();
     pm=` The USGS photo is moved ${pdir(-ps.e,'east','west')} and ${pdir(-ps.n,'north','south')} to sit on this LIDAR (measured ${ps.made}).`}
    else if(ps&&!ps.use)pm=' The photo shift in this picture wasn\'t clear enough, so the photo stays where it is.';
    else if(!ps)pm=' No photo shift in this picture yet (run photo_shift.py on the course folder), so the photo stays where it is.';
-   st.textContent=`LIDAR picture ${file.name} (${m.res_m} m a pixel, ${m.made}). Click the button to hide or show it.`+(near?pm:' It is not over this course: is it the right file?')};
+   st.textContent=`LIDAR picture ${file.name} (${m.res_m} m a pixel, ${m.made}). Click the button to hide or show it.`+(near?pm:' It is not over this course: is it the right file?');return st.textContent};
   ppick.onchange=()=>{if(ppick.files[0])usePic(ppick.files[0])};
   pb.onclick=async()=>{if(pic){const on=pb.getAttribute('aria-pressed')!='true';pb.setAttribute('aria-pressed',on);pb.textContent=on?'LIDAR picture on':'LIDAR picture off';on?pic.addTo(map):map.removeLayer(pic);return}
+   if(!LK.have.pic&&['looking','loading'].includes(LK.state)){st.textContent='Getting the LIDAR picture from GitHub…';await LK.ready;
+    if(!LK.have.pic){st.textContent=LK.state=='nokey'?"This device's key isn't allowed into okw-lidar yet. Click LIDAR picture again to pick the file.":LK.state=='net'?"Couldn't reach GitHub for the LIDAR picture. Click LIDAR picture again to pick the file.":'This course has no LIDAR picture on GitHub yet. Click LIDAR picture again to pick the file.';return}}
+   if(LK.have.pic){showPic(LK.have.pic.blob,LK.have.pic.info);return}
    if(window.showOpenFilePicker&&!plain){let fh;
     try{[fh]=await showOpenFilePicker({id:'okw-tgc-export',types:[{description:'LIDAR picture',accept:{'image/png':['.png']}}]})}catch(e){if(e.name=='AbortError')return;fh=null}
     if(fh){try{usePic(await fh.getFile())}catch{plain=true;st.textContent="This browser wouldn't open the file that way. Click LIDAR picture again and pick it in the ordinary file window."}return}}

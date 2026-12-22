@@ -282,9 +282,9 @@ const NAIP='https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/Im
 // Photo shift (owner, Dec 1 2026): the hole editor sets PSHIFT (metres east/north: where the photo shows a thing minus
 // where the course's LIDAR has it, measured by Build Kit/photo_shift.py) and each photo tile is fetched that far over,
 // so the photo sits on the LIDAR ground. Zero everywhere else. PHOTOS lists the photo layers to redraw.
-const PSHIFT={e:0,n:0},PHOTOS=[];
+const PSHIFT={e:0,n:0},PHOTOS=[];let photoKept=null;  // photoKept(tile): the Map Editor has that photo stored (lidar.js)
 function imagery(map,max){const u=L.tileLayer(USGS,{maxNativeZoom:16,maxZoom:max,attribution:'USGS'}).addTo(map);
- const N=L.TileLayer.extend({getTileUrl(c){const W=20037508.342789244,s=2*W/2**c.z;let x=-W+c.x*s,y=W-c.y*s;
+ const N=L.TileLayer.extend({getTileUrl(c){if(photoKept?.(c))return L.Util.emptyImageUrl;const W=20037508.342789244,s=2*W/2**c.z;let x=-W+c.x*s,y=W-c.y*s;
   if(PSHIFT.e||PSHIFT.n){const k=Math.cos(Math.atan(Math.sinh((y-s/2)/6378137)));x+=PSHIFT.e/k;y+=PSHIFT.n/k}
   // format=jpgpng (Nov 24 2026): for some exact tiles the service answers format=jpg with a solid black picture every
   // time (Jimmie Austin: 3 of 49 zoom-17 tiles); the same tile as jpgpng is fine, and gaps come back see-through

@@ -32,7 +32,7 @@
  const room=()=>navigator.storage?.estimate?.().then(e=>{tight=e.quota>0&&e.usage/e.quota>.8;showSaved()}).catch(()=>{});
  // opening a course without changing anything isn't an edit (Dec 22 2026): it must not look newer than another device's work
  mine.osm=mine.osm||[];const body=()=>JSON.stringify({...mine,at:0});let stored='',live=false,touched=false;const H=okwUndo(slug,mine,()=>arrows());  // live: set once the page is fully open (end of this function)
- const save=async tag=>{if(!live)return;H.rec(tag);const b=body();if(b===stored&&!unsaved)return;touched=true;mine.at=new Date().toISOString();stored=b;const n=++turn,ok=await TRACE.set(slug,Object.keys(R).length||mine.f?.length||mine.draft?mine:null);
+ const save=async tag=>{if(!live)return;H.rec(tag);const b=body();if(b===stored&&!unsaved)return;touched=true;mine.at=new Date().toISOString();stored=b;const n=++turn,put=()=>TRACE.set(slug,Object.keys(R).length||mine.f?.length||mine.draft?mine:null);let ok=await put();if(!ok&&await okwLidar.free())ok=await put();  // no room: the LIDAR copies make way
   if(!ok)stored='';if(n!==turn)return;const was=unsaved;unsaved=!ok;showSaved();  // only the latest save speaks
   if(!ok)st.innerHTML='<b class="bad">Not saved: this browser couldn\'t store it.</b> Your work is still on screen. Click <b>Save for TGC</b> now to keep it in a file, and tell Claude.';
   else if(was)st.textContent='Saved again. Everything on screen is safe now.'};
