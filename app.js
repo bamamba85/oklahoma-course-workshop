@@ -6,12 +6,56 @@ const store={get(){try{return JSON.parse(localStorage.getItem('okw')||'{}')}catc
 // pastes once on each of his devices. The key stays in this browser ('okw-sync'), never in backups or the site's code.
 // Without a key nothing is sent anywhere and the guide works as before. Every course's entry in each store merges on its
 // own: unchanged here -> GitHub's copy; changed only here -> ours; changed in both places -> the newer edit wins (edit
-// times are stamped in 'okw-sync-ts' whenever a store is written). 'okw-sync-base' is the copy as last synced.
+// times are stamped in 'okw-sync-ts' whenever a store is written; tracing keeps its own, see TRACE). 'okw-sync-base' is the copy as last synced.
 // Dec 22 2026 (a bad download on one device was read as "GitHub deleted everything" and wiped every device's statuses and
 // 2K25 changes): an answer that isn't a whole progress file stops the sync (whole()); most of a list going missing at once
 // is never taken as his deletions (lost()); a list this browser has no room for keeps its old edit times and last-synced
 // copy, so its old version can't be sent back as new (phones had been returning old tracing).
-const SYNC=(()=>{const K={okw:'p','okw-game':'g','okw-trace':'t'},CFG='okw-sync',TS='okw-sync-ts',BASE='okw-sync-base',LAST='okw-sync-last',API='https://api.github.com/repos/',FILE='progress.json';
+// Traced courses (the Map Editor's holes and shapes) live in the browser's bigger storage, IndexedDB 'okw-trace', one record
+// per course: {j: the entry as text, t: its edit time} (Dec 22 2026: as one text in localStorage they had filled 99.9% of the
+// ~5 million characters a site gets there, and phones couldn't hold them at all). An old localStorage copy is moved over once
+// and removed only after every course has been read back. Each edit is first noted in 'okw-trace-wip|<slug>' and that note goes
+// when the record is safely written, so closing the page at that moment loses nothing. 'okw-trace-db' marks that this browser
+// has moved: from then on a storage that won't open is an error, never "no tracing yet".
+const TRACE=(()=>{const LS='okw-trace',WIP='okw-trace-wip|',MARK='okw-trace-db',TS='okw-sync-ts',PRE='okw-trace|';let dbp=null,atRisk=0,last=0;
+ const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch{return d}},moved=()=>localStorage.getItem(MARK)!=null;
+ // positions to 7 decimals (about 1 cm)
+ const rnd=(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1e7)/1e7:v;
+ const open=()=>new Promise((ok,no)=>{const to=setTimeout(()=>no(Error('slow')),8000),r=indexedDB.open('okw-trace',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('c');r.onerror=()=>{clearTimeout(to);no(r.error)};
+  r.onsuccess=()=>{clearTimeout(to);const d=r.result;d.onclose=()=>{dbp=null};d.onversionchange=()=>{d.close();dbp=null};ok(d)}});
+ const tx=(d,mode,f)=>new Promise((ok,no)=>{const t=d.transaction('c',mode),o={};t.oncomplete=()=>ok(o);t.onerror=t.onabort=()=>no(t.error||Error('stopped'));f(t.objectStore('c'),o)});
+ const put=(st,s,j,t)=>j==null?st.delete(s):st.put({j,t},s);
+ const readAll=async d=>{const o=await tx(d,'readonly',(st,o)=>{const k=st.getAllKeys(),v=st.getAll();k.onsuccess=()=>{o.k=k.result};v.onsuccess=()=>{o.v=v.result}});return Object.fromEntries(o.k.map((s,i)=>[s,o.v[i]]))};
+ const notes=()=>{const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(WIP)){const n=rd(k,null);if(n)o[k.slice(WIP.length)]=n}}return o};
+ const unnote=(s,t)=>{if(rd(WIP+s,null)?.t===t)localStorage.removeItem(WIP+s)};
+ // move the old localStorage copy over; anything that can't be proven leaves it where it is
+ async function move(d){const txt=localStorage.getItem(LS);if(txt!=null){const old=JSON.parse(txt)||{},ts=rd(TS,{}),E=Object.entries(old).map(([s,v])=>[s,JSON.stringify(v),ts[PRE+s]||0]);
+   await tx(d,'readwrite',st=>{for(const [s,j,t] of E){const g=st.get(s);g.onsuccess=()=>{if(!g.result||t>g.result.t)put(st,s,j,t)}}});
+   const now=await readAll(d);for(const [s,j,t] of E)if(!now[s]||(now[s].j!==j&&now[s].t<t))throw Error('not copied: '+s);
+   if(localStorage.getItem(LS)!==txt)return move(d);  // another tab saved meanwhile
+   localStorage.removeItem(LS);const t2=rd(TS,{});for(const k in t2)if(k.startsWith(PRE))delete t2[k];localStorage.setItem(TS,JSON.stringify(t2))}
+  if(!moved())localStorage.setItem(MARK,'1')}
+ async function flush(d){for(const [s,n] of Object.entries(notes())){await tx(d,'readwrite',st=>{const g=st.get(s);g.onsuccess=()=>{if(!g.result||n.t>g.result.t)put(st,s,n.j,n.t)}});unnote(s,n.t)}}
+ const ready=()=>dbp||(dbp=open().then(async d=>{await move(d);await flush(d).catch(()=>{});return d}).catch(e=>{dbp=null;throw e}));
+ const use=async f=>{try{return await f(await ready())}catch{dbp=null;return f(await ready())}};  // phones drop the connection in the background: open again once
+ // every record {slug:{j,t}}, with edits still being written laid on top
+ async function recs(){let o;try{o=await use(readAll)}catch{if(moved())throw 'This browser couldn\'t open its saved tracing. Reload the page; nothing was changed.';
+   const ts=rd(TS,{});o=Object.fromEntries(Object.entries(rd(LS,{})).map(([s,v])=>[s,{j:JSON.stringify(v),t:ts[PRE+s]||0}]))}
+  for(const [s,n] of Object.entries(notes()))if(!o[s]||n.t>o[s].t){if(n.j==null)delete o[s];else o[s]=n}return o}
+ const all=async()=>Object.fromEntries(Object.entries(await recs()).map(([s,r])=>[s,JSON.parse(r.j)]));
+ const get=async s=>{const r=(await recs())[s];return r?JSON.parse(r.j):undefined};
+ // his own edit (v null = remove): true once it is safely stored, false if it couldn't be
+ async function set(s,v){const j=v==null?null:JSON.stringify(v,rnd),t=last=Math.max(Date.now(),last+1);let noted=true;
+  try{localStorage.setItem(WIP+s,JSON.stringify({j,t}))}catch{noted=false;atRisk++}
+  try{await use(d=>tx(d,'readwrite',st=>{const g=st.get(s);g.onsuccess=()=>put(st,s,j,Math.max(t,(g.result?.t||0)+1))}));unnote(s,t);SYNC.soon();return true}
+  catch{if(moved())return false;  // a browser without the bigger storage: the old way
+   try{const o=rd(LS,{}),ts=rd(TS,{});if(j==null)delete o[s];else o[s]=JSON.parse(j);localStorage.setItem(LS,JSON.stringify(o));ts[PRE+s]=t;localStorage.setItem(TS,JSON.stringify(ts));unnote(s,t);SYNC.soon();return true}catch{return false}}
+  finally{if(!noted)atRisk--}}
+ // records from GitHub: each goes in only if the one here is still what the sync compared, so an edit made meanwhile stays
+ async function take(L){if(!L.length)return 0;try{const o=await use(d=>tx(d,'readwrite',(st,o)=>{o.n=0;for(const x of L){const g=st.get(x.s);g.onsuccess=()=>{const c=g.result;if(c?.j===x.was?.j&&c?.t===x.was?.t){put(st,x.s,x.j,x.t);o.n++}}}}));return o.n}catch{return 0}}
+ return {recs,all,get,set,take,ready,risky:()=>atRisk>0}})();
+const SYNC=(()=>{const K={okw:'p','okw-game':'g'},KT={...K,'okw-trace':'t'},CFG='okw-sync',TS='okw-sync-ts',BASE='okw-sync-base',LAST='okw-sync-last',API='https://api.github.com/repos/',FILE='progress.json';
  const orig=Storage.prototype.setItem,J=x=>x===undefined?undefined:JSON.stringify(x);
  const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch{return d}},wr=(k,v)=>{try{orig.call(localStorage,k,JSON.stringify(v));return true}catch{return false}};
  const cfg=()=>{const c=rd(CFG,null);return c&&c.key&&c.repo?c:null};
@@ -23,7 +67,8 @@ const SYNC=(()=>{const K={okw:'p','okw-game':'g','okw-trace':'t'},CFG='okw-sync'
  // stamp the edit time of every course entry that changed, then ask for a sync a few seconds later
  Storage.prototype.setItem=function(k,v){if(this===localStorage&&k in K){try{const a=rd(k,{}),b=JSON.parse(v)||{},ts=rd(TS,{}),now=Date.now();let any=false;
    for(const s of new Set([...Object.keys(a),...Object.keys(b)]))if(J(a[s])!==J(b[s])){ts[k+'|'+s]=now;any=true}
-   if(any){wr(TS,ts);if(cfg()){clearTimeout(timer);timer=setTimeout(run,4000)}}}catch{}}return orig.call(this,k,v)};
+   if(any){wr(TS,ts);soon()}}catch{}}return orig.call(this,k,v)};
+ function soon(){if(cfg()){clearTimeout(timer);timer=setTimeout(run,4000)}}
  const b64e=s=>{const u=new TextEncoder().encode(s);let o='';for(let i=0;i<u.length;i+=0x8000)o+=String.fromCharCode(...u.subarray(i,i+0x8000));return btoa(o)};
  const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
  const hdr=(c,raw)=>({Authorization:'Bearer '+c.key,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
@@ -38,16 +83,17 @@ const SYNC=(()=>{const K={okw:'p','okw-game':'g','okw-trace':'t'},CFG='okw-sync'
   if(!r.ok)throw why(r);const m=await r.json();
   let txt;if(m.content&&m.encoding=='base64')txt=b64d(m.content);else{const f=await fetch(u,{headers:hdr(c,true),cache:'no-store'});if(!f.ok)throw why(f);txt=await f.text()}
   let data=null;try{data=JSON.parse(txt)}catch{}if(!whole(data))throw BAD;return {data,sha:m.sha}}
- function merge(R){const base=R?rd(BASE,{}):{},ts=rd(TS,{}),rts=R?.ts||{},out={v:1,ts:{}},nts={...ts},full=[];let localChanged=false;  // no file on GitHub yet: nothing to compare with
-  for(const [k,code] of Object.entries(K)){const L=rd(k,{}),Rm=R?.[code]||{},M={};let B=base[code]||{};if(lost(L,B)||lost(Rm,B))B={};
+ function merge(R,T){const t0=rd(TS,{}),base=R?rd(BASE,{}):{},ts={...t0,...Object.fromEntries(Object.entries(T).map(([s,r])=>['okw-trace|'+s,r.t]))},rts=R?.ts||{},out={v:1,ts:{}},nts={...t0},full=[],take=[];let localChanged=false;  // no file on GitHub yet: nothing to compare with
+  for(const [k,code] of Object.entries(KT)){const L=code=='t'?Object.fromEntries(Object.entries(T).map(([s,r])=>[s,JSON.parse(r.j)])):rd(k,{}),Rm=R?.[code]||{},M={};let B=base[code]||{};if(lost(L,B)||lost(Rm,B))B={};
    for(const s of new Set([...Object.keys(L),...Object.keys(Rm),...Object.keys(B)])){const id=k+'|'+s,l=J(L[s]),r=J(Rm[s]),b=J(B[s]);
     const mine=l===r||r===b||(l!==b&&(ts[id]||0)>=(rts[id]||0)),v=mine?L[s]:Rm[s];
     if(v!==undefined)M[s]=v;const t=mine?(ts[id]||rts[id]):rts[id];if(t)out.ts[id]=t}
-   out[code]=M;if(J(M)!==J(L)){if(wr(k,M))localChanged=true;else{full.push(code);continue}}
+   out[code]=M;if(code=='t'){for(const s of new Set([...Object.keys(L),...Object.keys(M)]))if(J(M[s])!==J(L[s]))take.push({s,j:J(M[s]),t:out.ts[k+'|'+s]||0,was:T[s]});continue}
+   if(J(M)!==J(L)){if(wr(k,M))localChanged=true;else{full.push(code);continue}}
    for(const id in out.ts)if(id.startsWith(k+'|'))nts[id]=out.ts[id]}
-  wr(TS,nts);return {out,localChanged,full}}  // BASE is updated only once GitHub holds this copy (run)
+  wr(TS,nts);return {out,localChanged,full,take}}  // BASE is updated only once GitHub holds this copy (run)
  async function run(){const c=cfg();if(!c)return;if(busy){again=true;return}busy=true;clearTimeout(timer);
-  try{let changed=false,done=false;for(let i=0;i<4&&!done;i++){const {data,sha}=await pull(c);const {out,localChanged,full}=merge(data),was=rd(BASE,{});changed=changed||localChanged;
+  try{let changed=false,done=false;for(let i=0;i<4&&!done;i++){const {data,sha}=await pull(c);const T=await TRACE.recs(),{out,localChanged,full,take}=merge(data,T),was=rd(BASE,{});changed=(await TRACE.take(take))>0||changed||localChanged;
     const same={p:out.p,g:out.g,t:out.t},held=()=>wr(BASE,{p:full.includes('p')?was.p:same.p,g:full.includes('g')?was.g:same.g});
     if(data&&J({p:data.p||{},g:data.g||{},t:data.t||{}})===J(same)){held();done=true;break}  // GitHub already has it all
     const body={message:'Progress from '+(c.device||'a device')+' '+new Date().toISOString().slice(0,16).replace('T',' '),content:b64e(JSON.stringify({...out,saved:new Date().toISOString(),device:c.device||''}))};if(sha)body.sha=sha;
@@ -67,7 +113,7 @@ const SYNC=(()=>{const K={okw:'p','okw-game':'g','okw-trace':'t'},CFG='okw-sync'
  // sync when a page opens, when coming back to the tab, and when the connection returns; save on leaving
  const kick=()=>{if(cfg())run()};setTimeout(kick,0);
  addEventListener('online',kick);document.addEventListener('visibilitychange',()=>{if(cfg())run()});
- return {run,connect,disconnect,cfg,last:()=>rd(LAST,null)}})();
+ return {run,soon,connect,disconnect,cfg,last:()=>rd(LAST,null)}})();
 const DONE=['Built','Done by Others'];
 // Status shown for a course: his own (saved in 'okw': LIDAR done, In progress, Built, Done by Others, in build
 // order: converted for 2K25, then building, then built and published; owner, Nov 10 2026) or, if he
@@ -181,15 +227,14 @@ async function home(){
  if(matchMedia('(hover:none)').matches)svg.addEventListener('click',e=>{e.preventDefault();const m=svg.getScreenCTM();let b=null,bd=28;D.forEach(c=>{if(!pins[c.s]||pins[c.s].classList.contains('off'))return;const d=Math.hypot(m.a*c.mx+m.e-e.clientX,m.d*c.my+m.f-e.clientY);if(d<bd){bd=d;b=c}});clear();$('pick').hidden=!b;if(b){mark(b.s,true);$('pick').innerHTML=`<a class="btn go" href="course.html?c=${b.s}">Open ${esc(b.n)}</a>`}});
  // The backup also carries 2K25 setting changes under "_2k25" and hand-drawn hole routes (draw.js) under "_trace" (never slugs), and the CSV button exports the 2K25 changes for the Details 25 sheet.
  const known=s=>D.some(c=>c.s==s),gk=()=>{$('gk').hidden=!Object.keys(gstore.get()).some(known)};gk();addEventListener('pageshow',gk);
- const tget=()=>{try{return JSON.parse(localStorage.getItem('okw-trace')||'{}')}catch{return {}}};
- $('bk').onclick=()=>{const g=gstore.get(),t=tget();fileout('oklahoma-workshop-progress.json',JSON.stringify({...store.get(),...(Object.keys(g).length?{_2k25:g}:{}),...(Object.keys(t).length?{_trace:t}:{})},null,1),'application/json')};
+ $('bk').onclick=async()=>{let t;try{t=await TRACE.all()}catch(e){$('rsm').textContent=typeof e=='string'?e:'The backup could not be made. Reload the page and try again.';return}const g=gstore.get();fileout('oklahoma-workshop-progress.json',JSON.stringify({...store.get(),...(Object.keys(g).length?{_2k25:g}:{}),...(Object.keys(t).length?{_trace:t}:{})},null,1),'application/json')};
  $('gk').onclick=async()=>{const all=gstore.get(),cs=await Promise.all(Object.keys(all).filter(known).map(s=>fetch(`data/c/${s}.json`).then(r=>r.json())));
   cs.sort((a,b)=>a.n.localeCompare(b.n));fileout('oklahoma-workshop-2k25-settings.csv',gcsv(cs.map(c=>{const b=gbase(c),m=all[c.s];return [c.n,k=>k in m?m[k]:b[k]??'']})),'text/csv')};
  $('rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(typeof v!='object'||Array.isArray(v)||!v)throw 0;const ok=Object.fromEntries(Object.entries(v).filter(([k])=>known(k)));store.set({...store.get(),...ok});
   const g=v._2k25&&typeof v._2k25=='object'?Object.fromEntries(Object.entries(v._2k25).filter(([k,x])=>known(k)&&x&&typeof x=='object')):{};if(Object.keys(g).length)gstore.set({...gstore.get(),...g});
-  const tr=v._trace&&typeof v._trace=='object'?Object.fromEntries(Object.entries(v._trace).filter(([k,x])=>known(k)&&x&&typeof x.h=='object')):{};if(Object.keys(tr).length)try{localStorage.setItem('okw-trace',JSON.stringify({...tget(),...tr}))}catch{}
+  const tr=v._trace&&typeof v._trace=='object'?Object.fromEntries(Object.entries(v._trace).filter(([k,x])=>known(k)&&x&&typeof x.h=='object')):{};let bad=0;for(const [k,x] of Object.entries(tr))if(!await TRACE.set(k,x))bad++;
   progress(D);draw();gk();const n=Object.keys(ok).length,m=Object.keys(g).length,t=Object.keys(tr).length;const cn=x=>`${x} ${x==1?'course':'courses'}`;
-  $('rsm').textContent=[n?`Restored ${cn(n)}.`:'',m?`2K25 setting changes for ${cn(m)}.`:'',t?`Drawn hole routes for ${cn(t)}.`:''].filter(Boolean).join(' ')||'Nothing in that file matched a course.'}catch{$('rsm').textContent='That file is not a progress backup. Choose the file made by Download my progress.'}}
+  $('rsm').textContent=[n?`Restored ${cn(n)}.`:'',m?`2K25 setting changes for ${cn(m)}.`:'',t-bad?`Drawn hole routes for ${cn(t-bad)}.`:'',bad?`Could not save the drawing for ${cn(bad)}: this browser has no room.`:''].filter(Boolean).join(' ')||'Nothing in that file matched a course.'}catch{$('rsm').textContent='That file is not a progress backup. Choose the file made by Download my progress.'}}
  syncui(()=>{progress(D);locbtn();paint();draw();gk()})}
 // The home page's Sync with GitHub section (owner, Nov 19 2026); refresh() redraws the page after a sync brings changes
 function syncui(refresh){if(!$('sync'))return;

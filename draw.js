@@ -1,19 +1,11 @@
 // Hole editor (draw.html?c=<slug>): the owner marks tees, bends and greens on the USGS satellite map
-// for a course with no hole map. Routes save in this browser (localStorage 'okw-trace', never 'okw')
+// for a course with no hole map. Routes save in this browser (TRACE in app.js, never 'okw')
 // and Export to OSM saves them as a JOSM file. He uploads it to OpenStreetMap himself, then tells Claude
 // "update <course name>" and Claude pulls the map from OpenStreetMap (owner, Nov 13 2026; Copy for Claude
 // and /holes were retired then).
-// Saving (owner, Dec 1 2026: finished cart paths and tidy work on Cedar Ridge were lost): the browser keeps only ~5
-// million characters per site, and a full traced course is big. Positions are saved to 7 decimals (about 1 cm, half the
-// characters); when the browser still says it's full, the sync's spare copy ('okw-sync-base') is let go and the save
-// tried again; a save that still fails is reported in red (never silently, as before). set() -> true / false.
-const rnd=(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1e7)/1e7:v;
-const tstore={get(){try{return JSON.parse(localStorage.getItem('okw-trace')||'{}')}catch{return {}}},
- set(v){const s=JSON.stringify(v,rnd);try{localStorage.setItem('okw-trace',s);return true}catch{}
-  try{localStorage.removeItem('okw-sync-base');localStorage.setItem('okw-trace',s);return true}catch{return false}}};
-// how much this site keeps in the browser, in millions of characters (browsers differ in how much they allow: Chrome
-// and Edge about 5; the gauge turns amber past 4 and red only when a save really fails)
-const used=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch{}return n/1e6};
+// Saving: each course's tracing is its own record in the browser's bigger storage (TRACE in app.js, Dec 22 2026; before, all
+// of it shared the ~5 million characters of localStorage and saves failed when that was full). A save that fails is
+// reported in red, never silently (owner, Dec 1 2026: finished cart paths and tidy work on Cedar Ridge were lost).
 (async function draw(){
  const slug=new URLSearchParams(location.search).get('c'),st=$('dst');
  // computer only (owner, Nov 8 2026): on a phone or tablet (no mouse pointer) show a note, load no map or tools
@@ -30,16 +22,22 @@ const used=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=local
  if(!window.L){st.textContent='The map could not load. Check the internet connection and reload.';return}
  // holes from the scorecard: number, par, back-tee yards
  const card=c.holes.length?c.holes.map(h=>({n:+h[0],par:h[1],yd:h[3]?.[0]??null})):Array.from({length:c.h||18},(_,i)=>({n:i+1,par:null,yd:null}));
- const all=tstore.get(),mine=all[slug]||{at:'',h:{}},R=mine.h;let sel=card.find(h=>!(R[h.n]?.length>=2))?.n??card[0].n;
- // every change saves at once; the gauge by the course name says it worked and how full the browser's storage is
- let unsaved=false;const gauge=$('dsave');
- const showSaved=()=>{const u=used(),mb=u<.1?'under 0.1':u.toFixed(1);gauge.className='dsave'+(unsaved?' bad':u>4?' warn':'');
-  gauge.textContent=unsaved?'NOT SAVED: browser storage is full':`Saved ✓ · ${mb} MB in this browser`;
-  gauge.title=unsaved?'Your latest changes are only on screen. Click Save for TGC now to keep them in a file, then tell Claude.':`Your work saves in this browser after every change. Chrome and Edge hold about 5 MB for this site${u>4?'; it is nearly full, so tell Claude':''}.`};
- const save=()=>{mine.at=new Date().toISOString();const a=tstore.get();if(Object.keys(R).length||mine.f?.length||mine.draft)a[slug]=mine;else delete a[slug];
-  const ok=tstore.set(a),was=unsaved;unsaved=!ok;showSaved();
-  if(!ok)st.innerHTML='<b class="bad">Not saved: this browser\'s storage is full.</b> Your work is still on screen. Click <b>Save for TGC</b> now to keep it in a file, and tell Claude.';
+ let had;try{had=await TRACE.get(slug)}catch(e){st.innerHTML=`<b class="bad">${typeof e=='string'?e:'This browser couldn\'t open its saved tracing. Reload the page; nothing was changed.'}</b>`;return}
+ const mine=had||{at:'',h:{}},R=mine.h;let sel=card.find(h=>!(R[h.n]?.length>=2))?.n??card[0].n;
+ // every change saves at once; the gauge by the course name says it worked and how big this course's tracing is. The
+ // browser's bigger storage holds hundreds of MB or more; amber only when it says it is nearly full
+ let unsaved=false,turn=0,tight=false;const gauge=$('dsave');
+ const showSaved=()=>{const mb=JSON.stringify(mine).length/1e6;gauge.className='dsave'+(unsaved?' bad':tight?' warn':'');
+  gauge.textContent=unsaved?'NOT SAVED':`Saved ✓ · this course ${mb<.1?'under 0.1':mb.toFixed(1)} MB`;
+  gauge.title=unsaved?'Your latest changes are only on screen. Click Save for TGC now to keep them in a file, then tell Claude.':`Your work saves in this browser after every change.${tight?' This browser is nearly out of room, so tell Claude.':''}`};
+ const room=()=>navigator.storage?.estimate?.().then(e=>{tight=e.quota>0&&e.usage/e.quota>.8;showSaved()}).catch(()=>{});
+ // opening a course without changing anything isn't an edit (Dec 22 2026): it must not look newer than another device's work
+ mine.osm=mine.osm||[];const body=()=>JSON.stringify({...mine,at:0});let stored=had?body():'';
+ const save=async()=>{const b=body();if(b===stored&&!unsaved)return;mine.at=new Date().toISOString();stored=b;const n=++turn,ok=await TRACE.set(slug,Object.keys(R).length||mine.f?.length||mine.draft?mine:null);
+  if(!ok)stored='';if(n!==turn)return;const was=unsaved;unsaved=!ok;showSaved();  // only the latest save speaks
+  if(!ok)st.innerHTML='<b class="bad">Not saved: this browser couldn\'t store it.</b> Your work is still on screen. Click <b>Save for TGC</b> now to keep it in a file, and tell Claude.';
   else if(was)st.textContent='Saved again. Everything on screen is safe now.'};
+ room();
  showSaved();
  // Back turned off in the editor (owner, Dec 1 2026: his mouse's Back button left the page mid-tracing): the mouse's
  // Back/Forward buttons do nothing here, and the browser's Back (arrow, Alt+Left) stays on the page. "← Back to course"
@@ -47,7 +45,7 @@ const used=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=local
  let leaving=false;const nob=()=>{st.textContent='Back is turned off in the editor so your work can\'t be lost by accident. Use "← Back to course" at the top left.'};
  history.pushState({okwDraw:1},'');addEventListener('popstate',()=>{if(leaving)return;history.pushState({okwDraw:1},'');nob()});
  for(const t of ['mousedown','mouseup','auxclick','pointerdown','pointerup'])addEventListener(t,e=>{if(e.button===3||e.button===4){e.preventDefault();e.stopPropagation();if(t==='mouseup')nob()}},true);
- addEventListener('beforeunload',e=>{if(leaving&&!unsaved)return;if(unsaved||window.okwFeaturesApi?.drawing?.()){e.preventDefault();e.returnValue=''}});
+ addEventListener('beforeunload',e=>{const r=unsaved||TRACE.risky();if(leaving&&!r)return;if(r||window.okwFeaturesApi?.drawing?.()){e.preventDefault();e.returnValue=''}});
  // zoom to 20 in half steps for fine placement; sharper NAIP photos from zoom 17 (imagery() in app.js)
  const map=L.map('dmap',{zoomControl:true,doubleClickZoom:false,maxZoom:23,zoomSnap:.5,zoomDelta:.5,wheelPxPerZoomLevel:120}).setView([c.la,c.lo],16);
  imagery(map,23);  // 23 for fine shape tracing (owner, Nov 24 2026); the photo is just enlarged past 18
