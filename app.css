@@ -277,3 +277,7 @@ body.vbigon{overflow:hidden}
 .gp.mt{--ac:#E9A86B;margin-top:12px}.gp .mtp{margin:8px 0 6px;font-size:16px;color:#DDE6E1}.gp .mtp b{font-size:20px;color:#fff}.gp h4{margin:14px 0 2px;font-size:14px;color:#fff}
 .gp .mtt{width:100%;border-collapse:collapse;background:none;margin:0}.gp .mtt :is(th,td){background:none;position:static;padding:6px 8px;border:0;border-top:1px solid #2E4C44;color:#EEF2EC;font-size:15px;font-weight:600;text-align:right;white-space:nowrap}.gp .mtt th{text-align:left;padding-left:0;text-transform:none;letter-spacing:0;white-space:normal}.gp .mtt td:last-child{padding-right:0;width:92px}.gp .mtt .mb{width:42%}.gp .mtt .mb i{display:block;height:12px;background:#E9A86B;border-radius:0 5px 5px 0;min-width:2px}
 @media(max-width:600px){.gp .mtt :is(.mb,.mq){display:none}.gp .mtt :is(th,td){padding:6px 5px;font-size:14px}.gp .mtt td:last-child{width:78px}}
+
+/* Read-only Game tab (Dec 27 2026): the boxes look like plain values, not like something to type in */
+.gp.ro1 :is(input,select):disabled{background:none;border-color:transparent;opacity:1;color:#fff;-webkit-text-fill-color:#fff;cursor:default;appearance:none;-webkit-appearance:none}.gp.ro1 input:disabled::placeholder{-webkit-text-fill-color:#7F97A6}.gp.ro1 .pt tr.bad :is(input,select):disabled{border-color:#F08C7A}
+@media print{.gp.ro1 :is(input,select):disabled{color:#000;-webkit-text-fill-color:#000}}

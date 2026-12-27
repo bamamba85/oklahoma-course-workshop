@@ -10,8 +10,8 @@ progress(D);
 const FS='../fantasy-courses/',fidx=c=>({...c,s:'f:'+c.s,f:1,g:1,d:null,n:c.n+(D.some(d=>d.s==c.s)?` (${c.pf||'fantasy'} build)`:''),t:(c.tags||[]).some(t=>/^real course/i.test(t))?'Real course':'Fantasy',ci:(c.pf||'PC')+' build',st:c.st=='Published'?'Published':'Not published',ph:`${FS}img/${c.cv?'covers':c.th?'thumbs':'builds'}/${c.s}.jpg`});
 D.push(...await fetch(FS+'data/index.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(L=>L.filter(c=>!D.some(d=>d.s==c.s&&d.x)).map(fidx)).catch(()=>[]));
 const by=Object.fromEntries(D.map(c=>[c.s,c])),full={},url=c=>c.f?`${FS}course.html?c=${c.s.slice(2)}`:`course.html?c=${c.s}`,pic=c=>c.f?c.ph:`img/holes/${c.s}.jpg`;
-// settings typed on a course's Game tab in this browser (each site keeps its own)
-const typed=c=>{if(!c.f)return gstore.get()[c.s]||{};try{return JSON.parse(localStorage.getItem('fcw-game')||'{}')[c.s.slice(2)]||{}}catch{return {}}},bare=c=>!!c.f&&!c.gm?.set?.length&&!Object.keys(typed(c)).length;
+// settings come from the course files; a browser keeps only a course's alignment (Dec 27 2026)
+const typed=c=>c.f?{}:gmine(c),bare=c=>!!c.f&&!c.gm?.set?.length&&!Object.keys(typed(c)).length;
 const short=c=>c.n.replace(/ (Golf (& |and )?(Country |Athletic )?(Club|Course)|Country Club|Golf & Athletic Club)(?= –| \(|$)/,''),q=new URLSearchParams(location.search);
 let S={v:'cards',c:[],diff:false,show:'all',kind:'bars',grp:'pub',m:'y',x:'y',by:'r',all:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('okw-compare')||'{}'))}catch{}
