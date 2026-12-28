@@ -281,3 +281,8 @@ body.vbigon{overflow:hidden}
 /* Read-only Game tab (Dec 27 2026): the boxes look like plain values, not like something to type in */
 .gp.ro1 :is(input,select):disabled{background:none;border-color:transparent;opacity:1;color:#fff;-webkit-text-fill-color:#fff;cursor:default;appearance:none;-webkit-appearance:none}.gp.ro1 input:disabled::placeholder{-webkit-text-fill-color:#7F97A6}.gp.ro1 .pt tr.bad :is(input,select):disabled{border-color:#F08C7A}
 @media print{.gp.ro1 :is(input,select):disabled{color:#000;-webkit-text-fill-color:#000}}
+
+/* small pictures beside the Game tab's textures, flags, markers, theme and backdrop (Dec 27 2026) */
+.gp .gpi{width:44px;height:36px;flex:none;object-fit:cover;margin-left:auto;margin-right:-4px;border-radius:5px;border:1px solid #3F5F56}
+.gp .gpn{display:block;margin-top:2px;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:#DDE6E1;line-height:1.25}
+.gp input.lng{display:none}.gp .gpl{width:150px;flex:none;padding:4px 11px 4px 0;font:700 15px/1.25 var(--ui);color:#fff;text-align:right}

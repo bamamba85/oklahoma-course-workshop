@@ -435,7 +435,7 @@ const GL=['Fairway Texture','Fairway Mow Width','Fairway Mow Intensity','Light R
  'Tee Marker Width','Light Time','Light Orientation',...GCOND.map(x=>x[0]),...GSIZE.map(x=>x[0]),'Fairway End','Green Bunkers','Tee Texture',...GTYPE,...TSETS,
  ...[1,2,3,4,5].map(i=>'Path Slot '+i),...['Street','Road','Parking Lot','Cart Path','Sidewalk'].flatMap(k=>['Width','Edge','Slot','Edge Slot'].map(p=>`Path ${k} ${p}`)),
  'Light Inclination',  // added last (Dec 4 2026) so the CSV's earlier columns don't move
- 'Path Driveway Width','Path Driveway Edge','Path Driveway Slot','Path Driveway Edge Slot','Path Other','Fairway Roll'];  // Dec 4 2026, last again
+ 'Path Driveway Width','Path Driveway Edge','Path Driveway Slot','Path Driveway Edge Slot','Path Other','Fairway Roll','Green Fringe Texture',...[1,2,3,4].map(i=>`Terrain Ground ${i} Texture`),...[1,2,3,4,5].map(i=>'Path Blend '+i)];  // Dec 4 2026, last again
 // Paths (owner, Dec 3 2026): the game's five path slots (① on top of everything, ⑤ under everything) and which slot each
 // kind of path uses, with its edge (secondary) surface; an edge must sit in a lower slot than its path (pcheck()).
 // Other (not counted) line (owner, Dec 4 2026): first 5 items, then ONE link that opens the rest AND the rules note under
@@ -452,7 +452,7 @@ const GTCOL={Green:'#1F5C46',Black:'#2B2B2B',Blue:'#1736A8',White:'#DDDFE0',Red:
 const GOPT={...Object.fromEntries(TSETS.map(k=>[k,Object.keys(GTCOL)])),'Bunker Mask':['Off','Brush Only','Spline Only','Both'],'Bunker High-Res Stamping':['On','Off'],'Bunker Default Pot':['On','Off'],'Tee Marker Width':['Very Narrow','Narrow','Standard','Wide']};
 const GLAB={'Tee Marker Width':'Marker Width','Tee Marker':'Markers','Tee Box Size':'Box Size','Tee Shape':'Shape','Tee Texture':'Texture (= Green)',...Object.fromEntries(TSETS.map(k=>[k,k])),'Light Time':'Time of Day','Light Orientation':'Orientation','Light Inclination':'Inclination',
  'Fairway Width':'Width','Fairway Texture':'Texture','Fairway Firmness':'Firmness','Fairway Roll':'Roll','Fairway Start':'Start','Fairway End':'End','Fairway Edge':'Edge',
- 'Green Size':'Size','Green Slope':'Slope','Green Texture':'Texture','Green Firmness':'Firmness','Green Speed':'Speed (stimp)','Green Fringe Width':'Fringe Width','Green Flag':'Flag Texture',
+ 'Green Size':'Size','Green Slope':'Slope','Green Texture':'Texture','Green Firmness':'Firmness','Green Speed':'Speed (stimp)','Green Fringe Width':'Fringe Width','Green Fringe Texture':'Fringe Texture','Green Flag':'Flag Texture',
  'Light Rough Width':'Light Width','Light Rough Texture':'Light Texture','Light Rough Firmness':'Light Firmness','Light Rough Roll':'Light Roll',
  'Heavy Rough Width':'Heavy Width','Heavy Rough Texture':'Heavy Texture','Heavy Rough Firmness':'Heavy Firmness','Heavy Rough Roll':'Heavy Roll',
  'Bunker Texture':'Texture','Bunker Firmness':'Firmness','Bunker Roll':'Roll','Terrain Firmness':'Firmness',
@@ -466,7 +466,7 @@ const GS=[['Theme','th',/^(Theme|Backdrop)$/],['Fairway','fw',/^Fairway /],['Gre
  ['Lighting','li',/^Light (Time|Orientation|Inclination)$/],['Paths','pa',/^Path Slot /],['Alignment','al',/^Align [EN]/]];
 // boxes in the game menus' order (owner's screenshots, Dec 3 2026); other panels keep GL's order
 const GPO={fw:['Fairway Width','Fairway Texture','Fairway Mow Width','Fairway Mow Intensity','Fairway Firmness','Fairway Roll','Fairway Start','Fairway End','Fairway Edge'],
- gr:['Green Size','Green Slope','Green Texture','Green Mow Width','Green Mow Intensity','Green Firmness','Green Speed','Green Fringe Width','Green Bunkers','Green Flag'],
+ gr:['Green Size','Green Slope','Green Texture','Green Fringe Texture','Green Mow Width','Green Mow Intensity','Green Firmness','Green Speed','Green Fringe Width','Green Bunkers','Green Flag'],
  ro:['Light Rough Width','Light Rough Texture','Light Rough Firmness','Light Rough Roll','Heavy Rough Width','Heavy Rough Texture','Heavy Rough Firmness','Heavy Rough Roll'],
  bu:['Bunker Texture','Bunker Firmness','Bunker Roll','Bunker Mask','Bunker High-Res Stamping','Bunker Base Depth','Bunker Lip Depth','Bunker Lip Start','Bunker Lip Steepness','Bunker Default Pot'],
  tm:['Tee Box Size','Tee Shape','Tee Texture','Tee Marker Width','Tee Marker',...TSETS]};
@@ -585,15 +585,26 @@ function meterBox(c){const m=c.mt;if(!m||!m.k.length)return '';const mx=Math.max
 // Read only since Dec 27 2026 (owner: he changes settings in the Course Editor or the game; the course file is the truth). This browser keeps only the alignment and which file the course follows;
 // anything typed here before that is ignored.
 const GKEEP=/^(Align |Use File$)/,gmine=c=>Object.fromEntries(Object.entries(gstore.get()[c.s]||{}).filter(([k])=>GKEEP.test(k)));
+// pictures of textures, flags, tee markers, themes and backdrops (data/game_pics.json, build_site.py gamepics(); owner, Dec 27 2026): every one the
+// game has, hidden ones too, so whatever the Course Editor puts in a course shows. 0 / Theme = the theme's own texture.
+const GPB='',GPX={};
+const gpicload=()=>GPX.p??=fetch(GPB+'data/game_pics.json').then(r=>r.ok?r.json():null).catch(()=>null).then(j=>GPX.j=j);
+const gpic=(k,v,th)=>{const j=GPX.j;v=String(v??'').trim();if(!j||!v)return null;const t=j.t[th]||{};if(k=='Tee Texture')k='Green Texture';if(k=='Backdrop')return t.Backdrop?.[v]||null;
+ if(v=='Theme'||(v=='0'&&/ Texture$/.test(k)))return t[k]?[...t[k],1]:null;return j.k[k.replace(/^Path Slot \d$/,'Path Slot')]?.[v]||j.a[v]||(GPX.m??=Object.fromEntries(Object.values(j.a).map(p=>[p[1],p])))[v]||null};
+const gpics=box=>gpicload().then(()=>{const th=box.querySelector('[data-k="Theme"]')?.value;box.querySelectorAll('.gp [data-k]').forEach(e=>{if(e.value!==e.dataset.shown)e.dataset.raw=e.value;const k=e.dataset.k,raw=e.dataset.raw,p=gpic(k,raw,th),lb=e.parentNode.querySelector('label');let i=e.previousElementSibling;if(!i?.classList.contains('gpi'))i=null;
+ lb?.querySelector('.gpn')?.remove();e.classList.remove('lng');e.parentNode.querySelector('.gpl')?.remove();if(!p){i?.remove();return}
+ if(lb&&/ Texture$|^Path Slot|^Green Flag$|^Tee Marker$/.test(k)){if(isNaN(raw)){e.value=e.dataset.shown=e.title=p[1];if(p[1].length>14){e.classList.add('lng');e.insertAdjacentHTML('afterend',`<span class="gpl">${esc(p[1])}</span>`)}}  /* what it is, not just "Theme" (owner, Dec 27 2026) */
+  const w=[p[1]!=e.value&&!/^(Flag|Tee Marker) \d+$/.test(p[1])?p[1]:'',p[2]?'the theme\'s own':'',e.dataset.b?`edge blend ${e.dataset.b}`:''].filter(Boolean).join(', ');if(w)lb.insertAdjacentHTML('beforeend',`<small class="gpn">${esc(w)}</small>`)}
+ if(!i){i=document.createElement('img');i.className='gpi';i.onerror=()=>i.remove();e.before(i)}i.src=`${GPB}img/game/${p[0]}.jpg`;i.alt='';i.title=(p[2]?'The theme\'s own: ':'')+p[1]})});
 function game(c){const g=c.gm||{},base=gbase(c),mine=gmine(c),val=k=>String(k in mine?mine[k]:base[k]??'');
  const pub={you:'Published by Oklahoma Course Workshop',others:'Published by another designer'}[g.pub]||'Not published yet';
  const lab=glab;
  const field=k=>{const id='g-'+k.replace(/ /g,'-').toLowerCase();return `<div${isdf(c,k,mine)?' class="df"':''}><label for="${id}">${esc(lab(k))}</label>${k=='Theme'?`<select id="${id}" data-k="Theme"><option value="">Not set</option>${(!val(k)||THEMES.includes(val(k))?THEMES:[val(k),...THEMES]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
-  :val(k)&&/ Texture$|^Green Flag$|^Tee Marker$/.test(k)&&isNaN(val(k))?`<input id="${id}" data-k="${esc(k)}" type="text" title="${esc(val(k))}" value="${esc(val(k))}">`  /* a hidden texture, flag or marker: its name */
+  :(val(k)&&/ Texture$|^Green Flag$|^Tee Marker$/.test(k)&&isNaN(val(k)))||/Fringe Texture$|^Terrain Ground/.test(k)?`<input id="${id}" data-k="${esc(k)}" type="text" title="${esc(val(k))}" value="${esc(val(k))}">`  /* a hidden texture, flag or marker: its name */
   :GOPT[k]?`${TSETS.includes(k)?`<i class="tsw" style="background:${GTCOL[val(k)]||'transparent'}" aria-hidden="true"></i>`:''}<select id="${id}" data-k="${esc(k)}"><option value="">Not set</option>${(!val(k)||GOPT[k].includes(val(k))?GOPT[k]:[val(k),...GOPT[k]]).map(t=>`<option${t==val(k)?' selected':''}>${esc(t)}</option>`).join('')}</select>`
   :/Depth$/.test(k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="${esc(val(k))}">`
   :/^Align /.test(k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="-50" max="50" step="0.1" value="${esc(val(k))}">`
-  :/^(Light Time|Path Slot |Green Speed$|Tee (Shape|Color)$)/.test(k)?`<input id="${id}" data-k="${esc(k)}" type="text"${k=='Tee Shape'?' placeholder="n/a"':''} value="${esc(val(k))}">`
+  :/^(Light Time|Path Slot |Green Speed$|Tee (Shape|Color)$)/.test(k)?`<input id="${id}" data-k="${esc(k)}" type="text"${k=='Tee Shape'?' placeholder="n/a"':''}${/^Path Slot/.test(k)?` data-b="${esc(val(k.replace('Slot','Blend')))}"`:''} value="${esc(val(k))}">`
   :GSIZE.some(x=>x[0]==k)?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="200" step="0.1" placeholder="n/a" value="${esc(val(k))}">`
   :k=='Light Orientation'?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="-360" max="360" step="0.1" value="${esc(val(k))}">`
   :k=='Light Inclination'?`<input id="${id}" data-k="${esc(k)}" type="number" inputmode="decimal" min="0" max="90" step="0.1" value="${esc(val(k))}">`
@@ -770,7 +781,7 @@ const CTEX={Sand02:1,Sand03:0,Sand04:3,Sand08:7,Sand49_RoyalPortrushGC:37,Green1
 const gnames=()=>fetch('data/game_names.json').then(r=>r.ok?r.json():null).catch(()=>null);
 function courseSettings(j,N){const v={},unk={},n=x=>typeof x=='number'?x:null,r1=x=>String(Math.round(x*10)/10);
  const th=N?.themes[j.theme]||CTHEME[j.theme];if(th)v.Theme=th;else if(j.theme!=null)unk.Theme=`theme number ${j.theme}`;
- (j.surfaces2||[]).forEach((s,i)=>{const lab=CSURF[i];if(!lab)return;if(!s.name)v[lab]='0';else if(s.name in CTEX)v[lab]=String(CTEX[s.name]);else if(N&&s.name in N.tex)v[lab]=String(N.tex[s.name]);else unk[lab]=s.name});
+ (j.surfaces2||[]).forEach((s,i)=>{const lab=CSURF[i];if(!lab)return;if(!s.name||N?.own?.[j.theme]?.[Object.keys(CSURF).indexOf(String(i))]===s.name)v[lab]='0';else if(N&&s.name in N.tex)v[lab]=RegExp('^'+{0:'Sand',6:'Green',8:'Fairway',9:'LightRough',10:'HeavyRough'}[i]+'\\d').test(s.name)?String(N.tex[s.name]):s.name;else if(s.name in CTEX)v[lab]=String(CTEX[s.name]);else unk[lab]=s.name});
  if(n(j.FairwayMowTiling)!=null)v['Fairway Mow Width']=String(Math.round(j.FairwayMowTiling*100));
  if(n(j.GreenMowTiling)!=null)v['Green Mow Width']=String(Math.round(j.GreenMowTiling/0.0109375));
  [['Fairway Mow Intensity','FairwayMowIntensity',0],['Green Mow Intensity','GreenMowIntensity',1]].forEach(([lab,k,i])=>{const x=n(j[k]);if(x==null)return;
@@ -813,7 +824,8 @@ function courseSettings(j,N){const v={},unk={},n=x=>typeof x=='number'?x:null,r1
  GSIZE.forEach(([lab,k])=>{const x=n(j[k]);if(x>0){const y=x/0.9144*(lab=='Fairway Width'?2:1);v[lab]=lab=='Tee Box Size'?y.toFixed(1):String(Math.round(y))}});  // as the game's menus show them (owner's Tropical Juney screenshots, Dec 8 2026): fairway = twice the file's radius; whole yards except the tee box  // generator sizes: only when set, else n/a (gbase)
  if(n(j.fairwayEnd)!=null)v['Fairway End']=String(Math.round(j.fairwayEnd));if(n(j.hazardGreenCount)!=null)v['Green Bunkers']=String(Math.round(j.hazardGreenCount*10));
  {const t=n(j.teeTexture);if(t!=null&&(t==0||(t>=8&&t<=77))){const p=Math.max(0,t-8);v['Tee Shape']=`Page ${Math.floor(p/15)+1}, #${p%15+1}`}}  /* Tee Shape = file teeTexture (brush 8-77, 15 a page; owner's test Dec 8 2026); not the tee texture */{const names=Object.keys(GTCOL),n=Math.max(0,...(j.holes3||[]).map(h=>(h.tees||[]).length));(j.teeColours||[]).slice(0,n).forEach((x,i)=>{if(names[x])v[TSETS[i]]=names[x]})}
- const s2=j.surfaces2||[];for(let i=1;i<=5;i++)if(i<s2.length)v['Path Slot '+i]=s2[i].name||'Theme';
+ const s2=j.surfaces2||[];for(let i=1;i<=5;i++)if(i<s2.length){v['Path Slot '+i]=s2[i].name||'Theme';if(n(s2[i].blend)!=null)v['Path Blend '+i]=String(Math.round(s2[i].blend*100))}
+ [[7,'Green Fringe Texture'],...[1,2,3,4].map(i=>[i+10,`Terrain Ground ${i} Texture`])].forEach(([i,l])=>{if(i<s2.length)v[l]=s2[i].name||'Theme'});
  const SL={7:1,8:2,10:3,12:4,13:5},yd=m=>(m/0.9144).toFixed(1),r3=x=>Math.round((x||0)*1000)/1000;
  // Named by size and form, whatever the slot (owner, Dec 4 2026: the game only has path shapes on slots 1-5; "road" and
  // "parking lot" are our names): filled areas = Parking; open lines (owner's standard, Dec 4 2026) 10 yd and wider =
@@ -870,9 +882,9 @@ function gprint(c){const g=c.gm||{},base=gbase(c),mine=gmine(c);let ed=false;
  const raw=k=>String((k in mine?mine[k]:base[k])??'').trim(),cs=x=>CIRC[+x]||(x=='None'?'—':x);
  const v=k=>{if(k[0]=='='){const p=s=>`Path ${k.slice(1)} ${s}`,ks=['Width','Edge','Slot','Edge Slot'].map(p);if(!ks.some(raw))return '<span class="blank"></span>';
    const own=ks.some(q=>q in mine);if(own)ed=true;return esc(`${raw(ks[0])||'?'}/${raw(ks[1])||'–'} ${cs(raw(ks[2]))||'?'}/${cs(raw(ks[3]))||'–'}`)+(own?'<sup>✱</sup>':'')}
-  let x=raw(k);const df=isdf(c,k,mine)?'<i class="pdf">(default)</i>':'';if(!x)return df||'<span class="blank"></span>';if(k=='Align Checked')x=fday(x);const own=k in mine&&!/^Align /.test(k);if(own)ed=true;return esc(x)+(own?'<sup>✱</sup>':'')+(df&&' '+df)};
+  let x=raw(k);const own1=x=='Theme'||(x=='0'&&/ Texture$/.test(k));if(isNaN(x)&&/^Path Slot| Texture$/.test(k))x=gpic(k,x,raw('Theme'))?.[1]||x;const df=own1&&x!='Theme'?'<i class="pdf">(theme)</i>':isdf(c,k,mine)?'<i class="pdf">(default)</i>':'';if(!x)return df||'<span class="blank"></span>';if(k=='Align Checked')x=fday(x);const own=k in mine&&!/^Align /.test(k);if(own)ed=true;return esc(x)+(own?'<sup>✱</sup>':'')+(df&&' '+df)};
  const pub={you:'Published by Oklahoma Course Workshop',others:'Published by another designer'}[g.pub]||'Not published yet';
- const rows=GPRINT.map(([t,fs])=>`<dt>${t}</dt><dd>${fs.map(([l,k])=>`<span>${l?esc(l)+' ':''}<b>${v(k)}</b></span>`).join('')}</dd>`).join('');
+ const rows=GPRINT.map(([t,fs])=>`<dt>${t}</dt><dd>${fs.filter(([,k])=>!/^Terrain Ground/.test(k)||(raw(k)&&raw(k)!='Theme')).map(([l,k])=>`<span>${l?esc(l)+' ':''}<b>${v(k)}</b></span>`).join('')}</dd>`).join('');
  const tg=c.tgc?`<p class="pgtgc">TGC hole name filter: <b>${esc(c.tgc.f||'none yet')}</b>${c.tgc.st=='ready'?'':` (${TGCST[c.tgc.st].toLowerCase()} first)`}</p>`:'';
  return `<h2>PGA Tour 2K25 settings</h2><p class="pgpub">${pub}</p>${tg}<dl class="pg">${rows}</dl>${ed?'<p class="pgnote">✱ changed in this browser, not yet in the guide</p>':''}`}
 // The Game tab's build picture full screen, on the page (owner, Nov 19 2026: opening the image itself left the page,
@@ -944,7 +956,7 @@ function gwire(c){alprune(c);pinprune(c);const base=gbase(c),box=$('vg');
    tr.classList.toggle('bad',!!x);if(x)bad.push(`${PKINDS.find(p=>p[0]==n)[1]}: edge ${CIRC[e]} is above its path ${CIRC[s]}`)});
   o.textContent=bad.length?'✗ '+bad.join(' · '):''}
  function mark(){const m=gmine(c),n=Object.keys(m).filter(k=>/^Align/.test(k)&&!ALX.includes(k)).length;box.querySelectorAll('[data-k]').forEach(i=>{i.classList.toggle('ed',i.dataset.k in m);i.parentNode.classList.toggle('df',isdf(c,i.dataset.k,m))});$('grs').hidden=!n;const uf=m['Use File'];$('gst').textContent=(n?'Alignment typed here is saved in this browser. ':'')+(uf&&!(uf=='auto'?!c.gm?.pin:c.gm?.pin&&c.gm.src?.[0]==uf)?uf=='auto'?'Goes back to the published file when you run Update Numbers.':`Will follow ${uf} when you run Update Numbers.`:'');pcheck();
-  box.querySelectorAll('.tsw').forEach(s=>{const x=s.nextElementSibling;if(x)s.style.background=GTCOL[x.value]||'transparent'})}
+  box.querySelectorAll('.tsw').forEach(s=>{const x=s.nextElementSibling;if(x)s.style.background=GTCOL[x.value]||'transparent'});gpics(box)}
  box.oninput=e=>{const k0=e.target.dataset.k;if(!k0)return;const all=gstore.get(),m=all[c.s]||{},v=e.target.value.trim();
   if(v===String(base[k0]??''))delete m[k0];else m[k0]=v;if(Object.keys(m).length)all[c.s]=m;else delete all[c.s];gstore.set(all);mark()};
  $('grs').onclick=()=>{if(!confirm('Put the alignment back to the one saved in the guide? The numbers typed here will be removed.'))return;const all=gstore.get(),m=all[c.s]||{};for(const k in m)if(/^Align /.test(k))delete m[k];if(Object.keys(m).length)all[c.s]=m;else delete all[c.s];gstore.set(all);alshow()};
