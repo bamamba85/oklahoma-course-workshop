@@ -20,3 +20,4 @@
 .gs .set .tl .art{height:78px}@media(max-width:600px){.gs .set .tl .art{height:58px}}.gs .set .tl.no .art{height:14px;margin:0}
 .set .tl .art.fit{object-fit:contain;background:#17241F}
 .set .tl .art.grass{background:#4F7A38}
+.gdisp{margin:12px 0 0;font-size:15px;color:var(--soft)}.gdisp b{color:var(--ink)}.gsamp{margin:12px 0 0;padding:14px 18px;border-radius:12px;background:#FFF1CC;border:3px solid #E08A00;font-size:16px;line-height:1.5;color:#3A2600}.gsamp[hidden]{display:none}.gsamp .btn{margin-left:6px}
