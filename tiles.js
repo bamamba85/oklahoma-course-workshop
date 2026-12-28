@@ -19,7 +19,7 @@ const TA=(()=>{
  const strip=(w,e,a,b)=>{const k=5.4,W=w*k,E=Math.max(W,(e||0)*k),im=(n,c,q)=>n?`<clipPath id="${c}"><rect x="${F(70-q/2)}" y="0" width="${F(q)}" height="78"/></clipPath><image href="${GPB}img/game/${n}.jpg" x="0" y="0" width="140" height="78" preserveAspectRatio="xMidYMid slice" clip-path="url(#${c})"/>`:`<rect x="${F(70-q/2)}" y="0" width="${F(q)}" height="78" fill="#8b938c"/>`,u='s'+U++;
   return S(`<clipPath id="r${u}"><rect width="140" height="78" rx="9"/></clipPath><g clip-path="url(#r${u})"><rect width="140" height="78" fill="#6f9a4a"/>${e?im(b,'e'+u,E):''}${im(a,'w'+u,W)}</g>`)};
  const ring=(p,t)=>{const c=2*Math.PI*29,f=cl(p,0,100)/100*c;return S(`<circle cx="70" cy="39" r="29" class="tr" style="stroke-width:12"/><circle cx="70" cy="39" r="29" class="fi" style="stroke-width:12;stroke-linecap:butt" stroke-dasharray="${F(f)} ${F(c)}" transform="rotate(-90 70 39)"/>${t?`<text x="70" y="44.500" class="tx">${t}</text>`:''}`)};
- const pic=n=>`<img class="art" src="${GPB}img/game/${n}.jpg" alt="" loading="lazy">`;
+ const pic=(n,fit)=>`<img class="art${fit?' fit '+fit:''}" src="${GPB}img/game/${n}.jpg" alt="" loading="lazy">`;
  return {dial,stripes,slope,fringe,bunker,lip,sw,mask,marks,tee,clock,comp,sun,strip,ring,pic,FT}})();
 // one tile: {art, v value, l what it is, tag small print, c class}
 const tl=o=>`<div class="tl ${o.c||''}">${o.art||'<span class="art"></span>'}<b class="${String(o.v).length>7?'s':''}">${esc(o.v)}</b><i>${esc(o.l)}</i>${o.tag?`<em>${esc(o.tag)}</em>`:''}</div>`;
@@ -29,8 +29,8 @@ function gtile(c,k,val,nodf){const th=val('Theme'),own="the theme's own",tl=(art
   if(v==='')return GSIZE.some(x=>x[0]==k)||k=='Tee Shape'?tl('','n/a',l,'only for courses the game makes','no'):df?tl(/Mow Intensity/.test(k)?TA.stripes(val(k.replace('Intensity','Width')),13,/^Green/.test(k)):'','default',l,"the theme's own",''):tl('','–',l,/^Tee Set/.test(k)&&val('Tee Set 1')?'not used':'not recorded','no');
   const p=gpic(k,v,th);
   if(/^Tee Set/.test(k))return tl(TA.tee(GTCOL[v]),v,l);
-  if(k=='Theme'||k=='Tee Shape')return tl(p?TA.pic(p[0]):'',v,l);if(k=='Backdrop')return tl(p?TA.pic(p[0]):'','No. '+v,l);
-  if(k=='Green Flag')return tl(p?TA.pic(p[0]):'',isNaN(n)?v.replace(/^Flag: /,''):'Flag '+n,isNaN(n)?'hidden flag':'flag');if(k=='Tee Marker')return tl(p?TA.pic(p[0]):'',isNaN(n)?v.replace(/^Tee Marker: /,''):'Marker '+n,isNaN(n)?'hidden tee marker':'tee marker');
+  if(k=='Theme')return tl(p?TA.pic(p[0]):'',v,l);if(k=='Tee Shape')return tl(p?TA.pic(p[0],'grass'):'',v,l,val('Tee Box Size')===''?'only for tees the game makes':'');if(k=='Backdrop')return tl(p?TA.pic(p[0]):'','No. '+v,l);
+  if(k=='Green Flag')return tl(p?TA.pic(p[0],1):'',isNaN(n)?v.replace(/^Flag: /,''):'Flag '+n,isNaN(n)?'hidden flag':'flag');if(k=='Tee Marker')return tl(p?TA.pic(p[0],1):'',isNaN(n)?v.replace(/^Tee Marker: /,''):'Marker '+n,isNaN(n)?'hidden tee marker':'tee marker');
   if(/^Path Slot/.test(k))return tl(p?TA.pic(p[0]):'',p?p[1]:v,l,[p?.[2]?own:'',val(k.replace('Slot','Blend'))!==''?'edge blend '+val(k.replace('Slot','Blend')):''].filter(Boolean).join(' · '));
   if(/ Texture$/.test(k))return tl(p?TA.pic(p[0]):'',n?'No. '+n:p?p[1]:v,l,p?.[2]?own:n&&p?p[1]:'');
   if(/Mow (Width|Intensity)$/.test(k)){const g=k.split(' ')[0];return tl(TA.stripes(val(g+' Mow Width')||20,val(g+' Mow Intensity')||13,g=='Green'),v,l,d)}
