@@ -441,7 +441,7 @@ const GL=['Fairway Texture','Fairway Mow Width','Fairway Mow Intensity','Light R
 // Other (not counted) line (owner, Dec 4 2026): first 5 items, then ONE link that opens the rest AND the rules note under
 // the table (both hidden until clicked; owner: one click); with no more items it reads "path rules". "show less" closes both.
 const pother=t=>{const a=t?String(t).split('; '):[],rest=a.slice(5),lab=rest.length?`+${rest.length} more`:'path rules';
- const btn=`<button type="button" class="pmore" aria-expanded="false" onclick="const o=this.getAttribute('aria-expanded')!='true';this.closest('.gp').querySelectorAll('[data-more]').forEach(e=>e.hidden=!o);this.setAttribute('aria-expanded',o);this.textContent=o?'show less':'${lab}'">${lab}</button>`;
+ const btn=`<button type="button" class="pmore" aria-expanded="false" onclick="const o=this.getAttribute('aria-expanded')!='true';this.closest('.gpx').querySelectorAll('[data-more]').forEach(e=>e.hidden=!o);this.setAttribute('aria-expanded',o);this.textContent=o?'show less':'${lab}'">${lab}</button>`;
  return `<p class="pother">${a.length?`<b>Other</b> (not counted): ${esc(a.slice(0,5).join('; '))}`:''}${rest.length?`<span data-more hidden>; ${esc(rest.join('; '))}</span>`:''} ${btn}</p>`};
 const PKINDS=[['Street','Street'],['Road','Road'],['Driveway','Driveway'],['Parking Lot','Parking'],['Cart Path','Cart path'],['Sidewalk','Sidewalk']],CIRC=['','①','②','③','④','⑤'];
 // Backdrop (owner, Nov 30 2026): the game's Backdrop menu is 6 pictures with no names, so it's the picture's place, 1-6.
@@ -591,11 +591,6 @@ const GPB='',GPX={};
 const gpicload=()=>GPX.p??=fetch(GPB+'data/game_pics.json').then(r=>r.ok?r.json():null).catch(()=>null).then(j=>GPX.j=j);
 const gpic=(k,v,th)=>{const j=GPX.j;v=String(v??'').trim();if(!j||!v)return null;const t=j.t[th]||{};if(k=='Tee Texture')k='Green Texture';if(k=='Backdrop')return t.Backdrop?.[v]||null;
  if(v=='Theme'||(v=='0'&&/ Texture$/.test(k)))return t[k]?[...t[k],1]:null;return j.k[k.replace(/^Path Slot \d$/,'Path Slot')]?.[v]||j.a[v]||(GPX.m??=Object.fromEntries(Object.values(j.a).map(p=>[p[1],p])))[v]||null};
-const gpics=box=>gpicload().then(()=>{const th=box.querySelector('[data-k="Theme"]')?.value;box.querySelectorAll('.gp [data-k]').forEach(e=>{if(e.value!==e.dataset.shown)e.dataset.raw=e.value;const k=e.dataset.k,raw=e.dataset.raw,p=gpic(k,raw,th),lb=e.parentNode.querySelector('label');let i=e.previousElementSibling;if(!i?.classList.contains('gpi'))i=null;
- lb?.querySelector('.gpn')?.remove();e.classList.remove('lng');e.parentNode.querySelector('.gpl')?.remove();if(!p){i?.remove();return}
- if(lb&&/ Texture$|^Path Slot|^Green Flag$|^Tee Marker$/.test(k)){if(isNaN(raw)){e.value=e.dataset.shown=e.title=p[1];if(p[1].length>14){e.classList.add('lng');e.insertAdjacentHTML('afterend',`<span class="gpl">${esc(p[1])}</span>`)}}  /* what it is, not just "Theme" (owner, Dec 27 2026) */
-  const w=[p[1]!=e.value&&!/^(Flag|Tee Marker) \d+$/.test(p[1])?p[1]:'',p[2]?'the theme\'s own':'',e.dataset.b?`edge blend ${e.dataset.b}`:''].filter(Boolean).join(', ');if(w)lb.insertAdjacentHTML('beforeend',`<small class="gpn">${esc(w)}</small>`)}
- if(!i){i=document.createElement('img');i.className='gpi';i.onerror=()=>i.remove();e.before(i)}i.src=`${GPB}img/game/${p[0]}.jpg`;i.alt='';i.title=(p[2]?'The theme\'s own: ':'')+p[1]})});
 function game(c){const g=c.gm||{},base=gbase(c),mine=gmine(c),val=k=>String(k in mine?mine[k]:base[k]??'');
  const pub={you:'Published by Oklahoma Course Workshop',others:'Published by another designer'}[g.pub]||'Not published yet';
  const lab=glab;
@@ -612,16 +607,15 @@ function game(c){const g=c.gm||{},base=gbase(c),mine=gmine(c),val=k=>String(k in
  // Alignment adds the bunker check's date and bunker count, what to do with the numbers, and (PC) Read bunker check and
  // the HD Courses folder link (alwire())
  const PC=!matchMedia('(hover:none)').matches,canDir=PC&&!window.OKW_PREVIEW&&'showDirectoryPicker' in window;
- const alx=k=>k!='al'?'':`<div><label for="g-al-ck">Checked</label><output id="g-al-ck"></output></div><div><label for="g-al-bk">Bunkers</label><output id="g-al-bk"></output></div>
+ const alx=()=>`<p class="alc">Checked <output id="g-al-ck"></output> · bunkers <output id="g-al-bk"></output></p>
   <p class="alnote" id="alnote"></p>${PC&&!window.OKW_PREVIEW?`<p class="albtn"><button type="button" class="btn sm" id="alread">Read bunker check</button>${canDir?'<button type="button" class="btn sm" id="aldir"></button>':''}</p><p class="alst" id="alst" role="status"></p>`:''}`;
  // Paths: the five slots' textures, then a small table of what each kind of path uses (width and edge in yards)
  const sl=(k,edge)=>`<select data-k="${esc(k)}" aria-label="${esc(k.replace(/^Path /,''))}"><option value=""></option>${[1,2,3,4,5].map(i=>`<option value="${i}"${val(k)==i?' selected':''}>${CIRC[i]}</option>`).join('')}${edge?`<option value="None"${val(k)=='None'?' selected':''}>—</option>`:''}</select>`;
  const yd=k=>`<input data-k="${esc(k)}" aria-label="${esc(k.replace(/^Path /,''))} (yd)" type="number" inputmode="decimal" min="0" max="50" step="0.1" value="${esc(val(k))}">`;
  // Lighting (owner, Dec 4 2026): he works greens with the time dark and has nearly published dark courses, so anything
  // but 12:00 PM gets a red line (pcheck); Build Kit\Publish Check.bat sets it back to exactly 12:00
- const ptab=k=>k=='li'?'<p class="pchk" id="lchk" role="status"></p>':k!='pa'?'':`<table class="pt"><thead><tr><th></th><th>Width</th><th>Edge</th><th>Slot</th><th>Edge</th></tr></thead><tbody>${PKINDS.map(([n,s])=>`<tr data-p="${n}"><th scope="row">${s}</th><td>${yd(`Path ${n} Width`)}</td><td>${yd(`Path ${n} Edge`)}</td><td>${sl(`Path ${n} Slot`)}</td><td>${sl(`Path ${n} Edge Slot`,1)}</td></tr>`).join('')}</tbody></table>
-  ${pother(val('Path Other'))}<p class="pchk" id="pchk" role="status"></p><p class="pnote" data-more hidden>Widths in yards. Named by size, whatever the slot: lines 10 yd and wider are streets, 4 to 10 roads (under 60 m with a free end: driveways), 2.5 to 4 cart paths, narrower sidewalks; filled areas are parking, unless a road runs into them (cul-de-sacs). Standard: sidewalk 2.0 / 2.5, cart path 3.0 / 3.3, driveway 6.0 / none (7.0 for house #118, the two-car brick), road 5.0 / 5.5, parking 2.0 / 2.5. Each row shows the most used setting. ① sits on top of everything, ⑤ under everything, so an edge goes in a lower slot than its path.</p>`;
- const panel=s=>`<section class="gp ${s[1]}${s[1]=='al'?'':' ro1'}"><h3>${s[0]}</h3>${((h)=>s[1]=='al'?h:h.replace(/<(input|select) /g,'<$1 disabled '))(`${gfields(s).map(field).join('')}${ptab(s[1])}`)}${alx(s[1])}</section>`;
+ const ptab=k=>k=='li'?'<p class="pchk" id="lchk" role="status"></p>':k!='pa'?'':`<table class="pt"><thead><tr><th></th><th>Width</th><th>Edge</th><th>Slot</th><th>Edge</th></tr></thead><tbody>${PKINDS.map(([n,s])=>`<tr data-p="${n}"><th scope="row">${s}</th><td>${yd(`Path ${n} Width`)}</td><td>${yd(`Path ${n} Edge`)}</td><td>${sl(`Path ${n} Slot`)}</td><td>${sl(`Path ${n} Edge Slot`,1)}</td></tr>`).join('')}</tbody></table>`;
+ const panel=s=>`<section class="gp ${s[1]}${s[1]=='al'?'':' ro1'}"><h3>${s[0]}</h3>${((h)=>s[1]=='al'?h:h.replace(/<(input|select) /g,'<$1 disabled '))(`${gfields(s).map(field).join('')}${ptab(s[1])}`)}</section>`;
  const col=ks=>GS.filter(s=>ks.includes(s[1])).map(panel).join('');
  // his build from above, turned to match the real course, with a switch to the USGS aerial of the same ground
  // (build_pictures.py, owner Nov 19 2026); tapping the picture opens it full size
@@ -632,7 +626,8 @@ function game(c){const g=c.gm||{},base=gbase(c),mine=gmine(c),val=k=>String(k in
  return `<div class="gh"><h2>PGA Tour 2K25</h2><span>${pub}</span></div>${fig}
  <div class="gt"><button type="button" class="btn" id="gdl">Download Game Setting (CSV)</button>${PC&&!window.OKW_PREVIEW&&'DecompressionStream' in window?`<button type="button" class="btn" id="grc" title="See this course's 2K25 files and pick the one the guide follows">Choose file</button>${canDir?'<button type="button" class="btn" id="gcf"></button>':''}`:''}<button type="button" class="btn" id="grs" hidden>Undo my alignment</button><span id="gst" role="status"></span></div>
  <div class="grq" id="grq" role="status" hidden></div>
- <div class="gc"><div>${col(['th','fw','gr','tm','al'])}</div><div>${col(['ro','bu','te','li','pa'])}</div></div>${meterBox(c)}
+ <div id="gtl"></div><div class="gpx">${pother(val('Path Other'))}<p class="pchk" id="pchk" role="status"></p><p class="pnote" data-more hidden>Widths in yards. Named by size, whatever the slot: lines 10 yd and wider are streets, 4 to 10 roads (under 60 m with a free end: driveways), 2.5 to 4 cart paths, narrower sidewalks; filled areas are parking, unless a road runs into them (cul-de-sacs). Standard: sidewalk 2.0 / 2.5, cart path 3.0 / 3.3, driveway 6.0 / none (7.0 for house #118, the two-car brick), road 5.0 / 5.5, parking 2.0 / 2.5. Each row shows the most used setting. ① sits on top of everything, ⑤ under everything, so an edge goes in a lower slot than its path.</p></div><section class="gs gal"><h3>Alignment</h3><div id="altg"></div>${alx()}</section><div id="gtm"></div>
+  <div class="gc" hidden>${GS.map(panel).join('')}</div>
  <p class="gn">${g.from=='tool'?`These are the TGC tool's starting settings, read from your LIDAR Done file${g.file?` (${esc(g.file)})`:''}. Texture 0 means the theme's own texture. They change when you save the course from the game.`:g.typed?'Typed in by hand: there is no course file to read for this one yet.':g.set&&g.set.length?`Read from the course file <b>${esc(g.src?.[0]||'')}</b>${g.src?` (saved ${fday(String(g.src[1]).length==10?g.src[1]+' 12:00':g.src[1])})${g.pin?', the file you picked':''}`:''}. Textures are the numbers in each picker (0 = the theme\'s own); hidden ones show their name.`:'No 2K25 course file for this one yet.'} To change a setting, use the Course Editor or the game, then run Update Numbers.</p>`}
 // The printed build sheet's 2K25 block (owner, Nov 8 2026): every game setting as plain text, values as the Game tab
 // shows them in this browser (✱ = changed here, not yet in the guide); blank lines to write on when there's none.
@@ -948,6 +943,8 @@ function picwire(box,o){let can=false,arm=-1,tm,busy=false,msg='',v='';
   busy=false;msg=[ok?`${ok} added.`:'',...bad].filter(Boolean).join(' ');draw();o.done&&o.done()};
  draw();picsrv().then(x=>{if(x){can=true;o.can&&o.can();draw()}})}
 function gwire(c){alprune(c);pinprune(c);const base=gbase(c),box=$('vg');
+ // The tiles (tiles.js) are what he sees; the old boxes stay hidden under them and hold the values for the CSV, the checks and the alignment. over = a picked file's own numbers
+ let over=null,target=null;const tiles=()=>gpicload().then(()=>{const [a,b]=gametiles(c,k=>String((over||base)[k]??'').trim(),!!over);$('gtl').innerHTML=a;$('gtm').innerHTML=over?'':b});tiles();
  // the slot order rule: an edge (secondary) surface must be in a lower slot (higher number) than its path
  function pcheck(){const l=$('lchk'),t=box.querySelector('[data-k="Light Time"]');
   if(l)l.textContent=t&&t.value.trim()&&t.value.trim().toUpperCase()!='12:00 PM'?`✗ Not 12:00 PM: set Time of Day to 12:00 before publishing (Publish Check)`:'';
@@ -955,15 +952,16 @@ function gwire(c){alprune(c);pinprune(c);const base=gbase(c),box=$('vg');
   box.querySelectorAll('tr[data-p]').forEach(tr=>{const n=tr.dataset.p,s=+box.querySelector(`[data-k="Path ${n} Slot"]`).value,e=+box.querySelector(`[data-k="Path ${n} Edge Slot"]`).value,x=s&&e&&e<s;
    tr.classList.toggle('bad',!!x);if(x)bad.push(`${PKINDS.find(p=>p[0]==n)[1]}: edge ${CIRC[e]} is above its path ${CIRC[s]}`)});
   o.textContent=bad.length?'✗ '+bad.join(' · '):''}
- function mark(){const m=gmine(c),n=Object.keys(m).filter(k=>/^Align/.test(k)&&!ALX.includes(k)).length;box.querySelectorAll('[data-k]').forEach(i=>{i.classList.toggle('ed',i.dataset.k in m);i.parentNode.classList.toggle('df',isdf(c,i.dataset.k,m))});$('grs').hidden=!n;const uf=m['Use File'];$('gst').textContent=(n?'Alignment typed here is saved in this browser. ':'')+(uf&&!(uf=='auto'?!c.gm?.pin:c.gm?.pin&&c.gm.src?.[0]==uf)?uf=='auto'?'Goes back to the published file when you run Update Numbers.':`Will follow ${uf} when you run Update Numbers.`:'');pcheck();
-  box.querySelectorAll('.tsw').forEach(s=>{const x=s.nextElementSibling;if(x)s.style.background=GTCOL[x.value]||'transparent'});gpics(box)}
+ function mark(){const m=gmine(c),n=Object.keys(m).filter(k=>/^Align/.test(k)&&!ALX.includes(k)).length;box.querySelectorAll('[data-k]').forEach(i=>{i.classList.toggle('ed',i.dataset.k in m);i.parentNode.classList.toggle('df',isdf(c,i.dataset.k,m))});$('grs').hidden=!n;const uf=m['Use File'];$('gst').textContent=(n?'Alignment set here is saved in this browser. ':'')+(uf&&!(uf=='auto'?!c.gm?.pin:c.gm?.pin&&c.gm.src?.[0]==uf)?uf=='auto'?'Goes back to the published file when you run Update Numbers.':`Will follow ${uf} when you run Update Numbers.`:'');pcheck();
+  box.querySelectorAll('.tsw').forEach(s=>{const x=s.nextElementSibling;if(x)s.style.background=GTCOL[x.value]||'transparent'});}
  box.oninput=e=>{const k0=e.target.dataset.k;if(!k0)return;const all=gstore.get(),m=all[c.s]||{},v=e.target.value.trim();
   if(v===String(base[k0]??''))delete m[k0];else m[k0]=v;if(Object.keys(m).length)all[c.s]=m;else delete all[c.s];gstore.set(all);mark()};
- $('grs').onclick=()=>{if(!confirm('Put the alignment back to the one saved in the guide? The numbers typed here will be removed.'))return;const all=gstore.get(),m=all[c.s]||{};for(const k in m)if(/^Align /.test(k))delete m[k];if(Object.keys(m).length)all[c.s]=m;else delete all[c.s];gstore.set(all);alshow()};
+ $('grs').onclick=()=>{if(!confirm('Put the alignment back to the one saved in the guide? The numbers set here will be removed.'))return;const all=gstore.get(),m=all[c.s]||{};for(const k in m)if(/^Align /.test(k))delete m[k];if(Object.keys(m).length)all[c.s]=m;else delete all[c.s];gstore.set(all);alshow()};
  // Alignment panel: shows the offset, the check's date and bunkers, and what to do with them
- function alshow(){const a=alcur(c),has=a.e!==''||a.n!=='',shift=+a.e||+a.n;
+ function alshow(keep){const a=alcur(c),has=a.e!==''||a.n!=='',shift=+a.e||+a.n;
   for(const k of ['Align E/W','Align N/S']){const i=box.querySelector(`[data-k="${k}"]`);if(i&&document.activeElement!==i)i.value=k=='Align E/W'?a.e:a.n}
-  $('g-al-ck').textContent=fday(a.made);$('g-al-bk').textContent=a.m;
+  $('g-al-ck').textContent=fday(a.made)||'not yet';$('g-al-bk').textContent=a.m||'–';
+  const at={e:+a.e||0,n:+a.n||0,on:has};if(!target)target=aligntarget($('altg'),at,(e,n)=>{for(const [k,v] of [['Align E/W',e],['Align N/S',n]]){const i=box.querySelector(`[data-k="${k}"]`);i.value=v.toFixed(1);i.dispatchEvent(new Event('input',{bubbles:true}))}alshow(true)});else if(!keep)target.show(at);
   $('alnote').innerHTML=!has?'No bunker check yet. Run it on the course (Prep Course for Editor) and it fills in here.'
    :(shift?'Type these in the tool\'s <b>CFS Alignment Viewer</b> (shapes move '+esc(alt(a))+'). Or use <b>Line up with LIDAR</b> in the hole editor and leave the viewer at 0.':'<b>No shift needed</b>: leave the CFS Alignment Viewer at 0.')
     +(a.made?`<small>From the bunker check of ${esc(a.osm||'the course file')}${a.here?' · read in this browser':' · in the guide'}.</small>`:'');mark()}
@@ -1011,7 +1009,7 @@ function gwire(c){alprune(c);pinprune(c);const base=gbase(c),box=$('vg');
   const say=(h,html)=>{q.hidden=!h;if(html)q.innerHTML=h;else q.textContent=h||''};
   // the picked file's own numbers in the boxes straight away (only on this screen; the guide gets them from Update Numbers)
   const look=async f=>{say(`Reading ${f.name}… (big files take a few seconds)`);const {v}=courseSettings(await courseOpen(f),await gnames());
-   box.querySelectorAll('.ro1 [data-k]').forEach(i=>{const k=i.dataset.k,x=k=='Tee Texture'?v['Green Texture']??'':v[k]??'';if(i.tagName=='SELECT'&&x&&![...i.options].some(o=>o.value==x||o.text==x))i.add(new Option(x,x),1);if(i.type=='number'&&x&&isNaN(x))i.type='text';i.value=x;i.parentNode.classList.remove('df')});mark()};
+   box.querySelectorAll('.ro1 [data-k]').forEach(i=>{const k=i.dataset.k,x=k=='Tee Texture'?v['Green Texture']??'':v[k]??'';if(i.tagName=='SELECT'&&x&&![...i.options].some(o=>o.value==x||o.text==x))i.add(new Option(x,x),1);if(i.type=='number'&&x&&isNaN(x))i.type='text';i.value=x;i.parentNode.classList.remove('df')});over={...v,'Tee Texture':v['Green Texture']??''};tiles();mark()};
   const pick=async()=>{if(window.showOpenFilePicker){try{const [fh]=await showOpenFilePicker({id:'okw-course-read',types:[{description:'2K25 course',accept:{'application/octet-stream':['.course']}}]});return await fh.getFile()}catch(e){if(e.name=='AbortError')return null}}
    return new Promise(res=>{const p=document.createElement('input');p.type='file';p.accept='.course';p.onchange=()=>res(p.files[0]||null);p.click()})};
   // every file named for this course in the linked folder, newest first (owner, Dec 3 2026: "choices with dates")
@@ -1020,7 +1018,7 @@ function gwire(c){alprune(c);pinprune(c);const base=gbase(c),box=$('vg');
   const when=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
   // point the guide at one file ('Use File', synced; db_sync.py keeps it and the next rebuild reads that file); 'auto' = the published file again, else the newest
   const use=async(name,f)=>{const all=gstore.get();(all[c.s]??={})['Use File']=name;gstore.set(all);mark();if(f)await look(f);
-   say(name=='auto'?'The guide will follow the published file again (the newest one if none is published). Run Update Numbers to put it on the guide.':`The guide will follow ${name}. These boxes show that file now; run Update Numbers to put it on the guide.`)};
+   say(name=='auto'?'The guide will follow the published file again (the newest one if none is published). Run Update Numbers to put it on the guide.':`The guide will follow ${name}. The tiles show that file now; run Update Numbers to put it on the guide.`)};
   const other=async()=>{const f=await pick();if(f)await use(f.name,f);else say('')};
   const choose=list=>{const cu=gmine(c)['Use File'],at=list.findIndex(x=>x.f.name==(cu&&cu!='auto'?cu:c.gm?.src?.[0]));say(`<b>Files for ${esc(c.n)}</b> (newest first)<span class="grql">${list.map((x,i)=>`<label><input type="radio" name="grqp" value="${i}"${i==Math.max(0,at)?' checked':''}> <b>${esc(x.f.name.replace(/\.course$/i,''))}</b> · <i>${esc(x.where)}</i> · saved ${esc(when(x.f.lastModified))}${i==at?' <span class="grqn">the guide follows this</span>':''}</label>`).join('')}</span>
     <span class="grqb"><button type="button" class="btn sm go" id="grqu" title="The guide follows this file from now on">Use this file</button>${c.gm?.pin||cu&&cu!='auto'?'<button type="button" class="btn sm" id="grqr" title="Stop following one picked file">Follow the published file</button>':''}<button type="button" class="btn sm" id="grqo">Other file…</button><button type="button" class="btn sm" id="grqc">Cancel</button></span>`,true);
@@ -1037,7 +1035,7 @@ function gwire(c){alprune(c);pinprune(c);const base=gbase(c),box=$('vg');
  box.querySelectorAll('.bpsw button').forEach(b=>b.onclick=()=>{box.querySelectorAll('.bpsw button').forEach(x=>{x.classList.toggle('on',x==b);x.setAttribute('aria-pressed',x==b)});$('bpi').src=$('bpa').href=b.dataset.i;
   $('bpi').alt=b.dataset.i.endsWith('-a.jpg')?`USGS aerial photo of ${c.n}, same ground as the build picture`:`Top-down picture of the PGA Tour 2K25 build of ${c.n}`});
  if($('bpa'))$('bpa').onclick=e=>{e.preventDefault();bigpic($('bpi').getAttribute('src'),$('bpi').alt,$('bpa'))};
- $('gdl').onclick=()=>fileout(`${c.s}-2k25-settings.csv`,gcsv([[c.n,k=>{const i=box.querySelector(`[data-k="${k}"]`);return i?i.value.trim():String(alcur(c)[{'Align Checked':'made','Align Bunkers':'m'}[k]]??'')}]]),'text/csv');
+ $('gdl').onclick=()=>fileout(`${c.s}-2k25-settings.csv`,gcsv([[c.n,k=>{const i=box.querySelector(`[data-k="${k}"]`);return i?i.value.trim():String((over||base)[k]??alcur(c)[{'Align Checked':'made','Align Bunkers':'m'}[k]]??'')}]]),'text/csv');
  mark()}
 async function kit(){
  const slug=new URLSearchParams(location.search).get('c'),K=$('kit');
